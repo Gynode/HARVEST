@@ -18,105 +18,36 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Progress } from '@/components/ui/progress'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import EmptyState from '@/components/EmptyState'
 import { PieChart as RechartsPieChart, Pie, Cell, ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, BarChart, Bar } from 'recharts'
 
 const Treasury = () => {
   const [selectedTimeframe, setSelectedTimeframe] = useState('6m')
 
-  // Mock treasury data
+  // The treasury is unfunded, so every figure here is zero and every list is
+  // empty. What this held before was a fully populated treasury: a $52.7M
+  // balance, an allocation of HRV and stablecoins, three yield strategies —
+  // "USDC Compound", "DAI Yearn" — and a transaction log. None of that is
+  // possible on this project: there is no money, no HRV price, and DAI, Compound
+  // and Yearn are not on Cardano.
   const treasuryOverview = {
-    totalValue: 52767857,
-    monthlyChange: 5.2,
-    operatingExpenses: 50000,
-    monthsCovered: 300,
-    yieldGenerated: 267857,
-    yieldAPY: 6.8
+    totalValue: 0,
+    monthlyChange: 0,
+    operatingExpenses: 0,
+    monthsCovered: 0,
+    yieldGenerated: 0,
+    yieldAPY: 0
   }
 
-  const assetAllocation = [
-    { name: 'HRV Tokens', value: 30000000, percentage: 56.9, color: '#10b981', target: 30 },
-    { name: 'Stablecoins', value: 15000000, percentage: 28.4, color: '#3b82f6', target: 40 },
-    { name: 'L1 Assets', value: 2500000, percentage: 4.7, color: '#8b5cf6', target: 20 },
-    { name: 'Yield Bearing', value: 5267857, percentage: 10.0, color: '#f59e0b', target: 10 }
-  ]
+  const assetAllocation = []
 
-  const yieldStrategies = [
-    {
-      name: 'USDC Compound',
-      protocol: 'Compound',
-      asset: 'USDC',
-      allocated: 2000000,
-      apy: 4.5,
-      risk: 'Low',
-      status: 'Active'
-    },
-    {
-      name: 'ADA Staking',
-      protocol: 'Cardano',
-      asset: 'ADA',
-      allocated: 1000000,
-      apy: 5.2,
-      risk: 'Low',
-      status: 'Active'
-    },
-    {
-      name: 'DAI Yearn',
-      protocol: 'Yearn',
-      asset: 'DAI',
-      allocated: 1500000,
-      apy: 6.8,
-      risk: 'Medium',
-      status: 'Active'
-    }
-  ]
+  // Nothing to stake or lend until the treasury is funded, and the venues named
+  // here were not Cardano venues in any case.
+  const yieldStrategies = []
 
-  const treasuryHistory = [
-    { month: 'Jan', value: 45.2, yield: 1.2 },
-    { month: 'Feb', value: 47.8, yield: 1.8 },
-    { month: 'Mar', value: 49.1, yield: 2.1 },
-    { month: 'Apr', value: 51.3, yield: 2.4 },
-    { month: 'May', value: 52.7, yield: 2.7 },
-    { month: 'Jun', value: 52.7, yield: 2.7 }
-  ]
+  const treasuryHistory = []
 
-  const recentTransactions = [
-    {
-      id: 1,
-      type: 'Yield Strategy Allocation',
-      asset: 'USDC',
-      amount: 2000000,
-      direction: 'out',
-      timestamp: '2024-08-28 14:30',
-      status: 'Completed'
-    },
-    {
-      id: 2,
-      type: 'Funding Transfer',
-      asset: 'HRV',
-      amount: 500000,
-      direction: 'out',
-      timestamp: '2024-08-27 09:15',
-      status: 'Completed'
-    },
-    {
-      id: 3,
-      type: 'Yield Collection',
-      asset: 'ADA',
-      amount: 52000,
-      direction: 'in',
-      timestamp: '2024-08-26 16:45',
-      status: 'Completed'
-    },
-    {
-      id: 4,
-      type: 'Asset Rebalancing',
-      asset: 'DAI',
-      amount: 1500000,
-      direction: 'out',
-      timestamp: '2024-08-25 11:20',
-      status: 'Completed'
-    }
-  ]
+  const recentTransactions = []
 
   const formatCurrency = (amount) => {
     if (amount >= 1000000) {
@@ -151,8 +82,8 @@ const Treasury = () => {
           </p>
         </div>
         <div className="flex items-center space-x-2 text-sm text-gray-500 dark:text-gray-400">
-          <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
-          <span>Real-time data</span>
+          <div className="w-2 h-2 bg-gray-400 rounded-full"></div>
+          <span>UI mockup — no treasury exists</span>
         </div>
       </div>
 
@@ -172,10 +103,7 @@ const Treasury = () => {
                     {formatCurrency(treasuryOverview.totalValue)}
                   </p>
                   <div className="flex items-center mt-1">
-                    <ArrowUpRight className="w-4 h-4 text-green-500" />
-                    <span className="text-sm text-green-600 dark:text-green-400">
-                      +{treasuryOverview.monthlyChange}%
-                    </span>
+                    <span className="text-sm text-green-600 dark:text-green-400">Unfunded</span>
                   </div>
                 </div>
                 <div className="p-3 bg-green-500 rounded-lg">
@@ -200,10 +128,7 @@ const Treasury = () => {
                     {formatCurrency(treasuryOverview.yieldGenerated)}
                   </p>
                   <div className="flex items-center mt-1">
-                    <TrendingUp className="w-4 h-4 text-blue-500" />
-                    <span className="text-sm text-blue-600 dark:text-blue-400">
-                      {treasuryOverview.yieldAPY}% APY
-                    </span>
+                    <span className="text-sm text-blue-600 dark:text-blue-400">No assets to deploy</span>
                   </div>
                 </div>
                 <div className="p-3 bg-blue-500 rounded-lg">
@@ -228,10 +153,7 @@ const Treasury = () => {
                     {formatCurrency(treasuryOverview.operatingExpenses)}
                   </p>
                   <div className="flex items-center mt-1">
-                    <Shield className="w-4 h-4 text-purple-500" />
-                    <span className="text-sm text-purple-600 dark:text-purple-400">
-                      {treasuryOverview.monthsCovered} months covered
-                    </span>
+                    <span className="text-sm text-purple-600 dark:text-purple-400">Nothing to cover</span>
                   </div>
                 </div>
                 <div className="p-3 bg-purple-500 rounded-lg">
@@ -252,12 +174,9 @@ const Treasury = () => {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm font-medium text-orange-600 dark:text-orange-400">Diversification</p>
-                  <p className="text-2xl font-bold text-orange-900 dark:text-orange-100">Good</p>
+                  <p className="text-2xl font-bold text-orange-900 dark:text-orange-100">&mdash;</p>
                   <div className="flex items-center mt-1">
-                    <Target className="w-4 h-4 text-orange-500" />
-                    <span className="text-sm text-orange-600 dark:text-orange-400">
-                      4 asset types
-                    </span>
+                    <span className="text-sm text-orange-600 dark:text-orange-400">No assets</span>
                   </div>
                 </div>
                 <div className="p-3 bg-orange-500 rounded-lg">
@@ -292,6 +211,11 @@ const Treasury = () => {
                   <CardDescription>Distribution of treasury assets</CardDescription>
                 </CardHeader>
                 <CardContent>
+                  {assetAllocation.length === 0 ? (
+                    <EmptyState>
+                      The treasury holds no assets, so there is nothing to allocate.
+                    </EmptyState>
+                  ) : (
                   <ResponsiveContainer width="100%" height={300}>
                     <RechartsPieChart>
                       <Pie
@@ -317,6 +241,7 @@ const Treasury = () => {
                       />
                     </RechartsPieChart>
                   </ResponsiveContainer>
+                  )}
                 </CardContent>
               </Card>
             </motion.div>
@@ -333,6 +258,13 @@ const Treasury = () => {
                   <CardDescription>Asset allocation compared to targets</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
+                  {assetAllocation.length === 0 ? (
+                    <EmptyState>
+                      Allocation targets are not set — there are no assets to allocate, and no
+                      funded treasury to set them against.
+                    </EmptyState>
+                  ) : (
+                  <>
                   {assetAllocation.map((asset, index) => (
                     <div key={index} className="space-y-2">
                       <div className="flex items-center justify-between">
@@ -371,6 +303,8 @@ const Treasury = () => {
                       )}
                     </div>
                   ))}
+                  </>
+                  )}
                 </CardContent>
               </Card>
             </motion.div>
@@ -378,6 +312,16 @@ const Treasury = () => {
         </TabsContent>
 
         <TabsContent value="yield" className="space-y-6">
+          {yieldStrategies.length === 0 ? (
+            <Card className="border-0 shadow-lg">
+              <CardContent>
+                <EmptyState>
+                  No yield strategies. There is nothing to stake or lend until the treasury is
+                  funded — and the venues this screen previously listed were not Cardano venues.
+                </EmptyState>
+              </CardContent>
+            </Card>
+          ) : (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {yieldStrategies.map((strategy, index) => (
               <motion.div
@@ -435,6 +379,7 @@ const Treasury = () => {
               </motion.div>
             ))}
           </div>
+          )}
         </TabsContent>
 
         <TabsContent value="history" className="space-y-6">
@@ -449,6 +394,12 @@ const Treasury = () => {
                 <CardDescription>Historical treasury value and yield generation</CardDescription>
               </CardHeader>
               <CardContent>
+                {treasuryHistory.length === 0 ? (
+                  <EmptyState>
+                    No performance to show. The treasury has never held anything, so there is no
+                    history to chart.
+                  </EmptyState>
+                ) : (
                 <ResponsiveContainer width="100%" height={400}>
                   <LineChart data={treasuryHistory}>
                     <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
@@ -484,6 +435,7 @@ const Treasury = () => {
                     />
                   </LineChart>
                 </ResponsiveContainer>
+                )}
               </CardContent>
             </Card>
           </motion.div>
@@ -501,6 +453,11 @@ const Treasury = () => {
                 <CardDescription>Latest treasury operations and movements</CardDescription>
               </CardHeader>
               <CardContent>
+                {recentTransactions.length === 0 ? (
+                  <EmptyState>
+                    No transactions. No money has ever entered or left this treasury.
+                  </EmptyState>
+                ) : (
                 <div className="space-y-4">
                   {recentTransactions.map((transaction) => (
                     <div 
@@ -543,6 +500,7 @@ const Treasury = () => {
                     </div>
                   ))}
                 </div>
+                )}
               </CardContent>
             </Card>
           </motion.div>

@@ -28,98 +28,12 @@ const Proposals = () => {
   const [selectedFilter, setSelectedFilter] = useState('all')
   const [selectedProposal, setSelectedProposal] = useState(null)
 
-  const proposals = [
-    {
-      id: 1,
-      title: "Increase Node Handler Rewards by 20%",
-      description: "Proposal to increase the reward rate for Node Handlers by 20% to incentivize more participation and improve network security.",
-      type: "parameter_change",
-      status: "active",
-      proposer: "Alice_Validator",
-      created: "2024-08-25",
-      votingEnd: "2024-08-30",
-      yesVotes: 15420000,
-      noVotes: 8930000,
-      abstainVotes: 2100000,
-      totalVotes: 26450000,
-      quorum: 50000000,
-      support: 63.4,
-      comments: 23,
-      views: 1247
-    },
-    {
-      id: 2,
-      title: "Treasury Diversification Strategy",
-      description: "Implement a comprehensive treasury diversification strategy to reduce risk and improve yield generation through DeFi protocols.",
-      type: "treasury_management",
-      status: "passed",
-      proposer: "Treasury_Committee",
-      created: "2024-08-20",
-      votingEnd: "2024-08-25",
-      yesVotes: 45600000,
-      noVotes: 12800000,
-      abstainVotes: 3200000,
-      totalVotes: 61600000,
-      quorum: 50000000,
-      support: 78.2,
-      comments: 45,
-      views: 2156
-    },
-    {
-      id: 3,
-      title: "Governance Parameter Update",
-      description: "Update governance parameters to reduce proposal threshold and increase voting period for better community participation.",
-      type: "governance_change",
-      status: "rejected",
-      proposer: "Community_Member_42",
-      created: "2024-08-18",
-      votingEnd: "2024-08-23",
-      yesVotes: 18200000,
-      noVotes: 35400000,
-      abstainVotes: 4100000,
-      totalVotes: 57700000,
-      quorum: 50000000,
-      support: 34.0,
-      comments: 67,
-      views: 892
-    },
-    {
-      id: 4,
-      title: "Community Grant Program Launch",
-      description: "Establish a community grant program with $2M funding to support ecosystem development and innovation projects.",
-      type: "funding_request",
-      status: "pending",
-      proposer: "Dev_Team_Lead",
-      created: "2024-08-28",
-      votingEnd: "2024-09-02",
-      yesVotes: 0,
-      noVotes: 0,
-      abstainVotes: 0,
-      totalVotes: 0,
-      quorum: 50000000,
-      support: 0,
-      comments: 8,
-      views: 234
-    },
-    {
-      id: 5,
-      title: "Implement Quadratic Voting",
-      description: "Introduce quadratic voting mechanism for parameter changes to reduce whale influence and improve democratic participation.",
-      type: "governance_change",
-      status: "under_review",
-      proposer: "Governance_Researcher",
-      created: "2024-08-27",
-      votingEnd: "2024-09-01",
-      yesVotes: 0,
-      noVotes: 0,
-      abstainVotes: 0,
-      totalVotes: 0,
-      quorum: 50000000,
-      support: 0,
-      comments: 15,
-      views: 567
-    }
-  ]
+  // No proposals exist, and none can until the governance validators are
+  // written and deployed. What stood here was a full governance history: five
+  // proposals with vote counts, a "Treasury Diversification Strategy" recorded
+  // as passed, and a $2M community grant. None of it happened, and none of it
+  // could have — the treasury is unfunded.
+  const proposals = []
 
   const getStatusIcon = (status) => {
     switch (status) {
@@ -331,10 +245,12 @@ const Proposals = () => {
             <Search className="w-8 h-8 text-gray-400" />
           </div>
           <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">
-            No proposals found
+            {proposals.length === 0 ? 'No proposals yet' : 'No proposals found'}
           </h3>
           <p className="text-gray-500 dark:text-gray-400">
-            Try adjusting your search terms or filters
+            {proposals.length === 0
+              ? 'The governance validators are not written, so no proposal can be made.'
+              : 'Try adjusting your search terms or filters'}
           </p>
         </motion.div>
       )}

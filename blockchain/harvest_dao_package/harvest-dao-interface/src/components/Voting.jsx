@@ -18,67 +18,21 @@ import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import EmptyState from '@/components/EmptyState'
 import { PieChart as RechartsPieChart, Pie, Cell, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts'
 
 const Voting = () => {
   const [selectedProposal, setSelectedProposal] = useState(null)
   const [userVote, setUserVote] = useState(null)
 
-  // Mock voting data
-  const activeProposals = [
-    {
-      id: 1,
-      title: "Increase Node Handler Rewards by 20%",
-      description: "Proposal to increase the reward rate for Node Handlers by 20% to incentivize more participation and improve network security.",
-      type: "Parameter Change",
-      timeLeft: "2 days 14 hours",
-      endDate: "2024-08-30 23:59",
-      yesVotes: 15420000,
-      noVotes: 8930000,
-      abstainVotes: 2100000,
-      totalVotes: 26450000,
-      quorum: 50000000,
-      support: 63.4,
-      participation: 52.9,
-      votingType: "Simple Majority",
-      requiredSupport: 51,
-      userVotingPower: 125000,
-      hasVoted: false
-    },
-    {
-      id: 2,
-      title: "Community Grant Program Launch",
-      description: "Establish a community grant program with $2M funding to support ecosystem development and innovation projects.",
-      type: "Funding Request",
-      timeLeft: "5 days 8 hours",
-      endDate: "2024-09-02 23:59",
-      yesVotes: 8200000,
-      noVotes: 3100000,
-      abstainVotes: 1200000,
-      totalVotes: 12500000,
-      quorum: 50000000,
-      support: 72.6,
-      participation: 25.0,
-      votingType: "Simple Majority",
-      requiredSupport: 51,
-      userVotingPower: 125000,
-      hasVoted: false
-    }
-  ]
+  // No chain is deployed, so there is nothing to vote on and no voting power to
+  // hold. These arrays previously described two live votes with millions of HRV
+  // cast, a $2M funding request, and 125,000 HRV of user voting power.
+  const activeProposals = []
 
-  const votingHistory = [
-    { week: 'W1', proposals: 2, participation: 45 },
-    { week: 'W2', participation: 52 },
-    { week: 'W3', proposals: 1, participation: 38 },
-    { week: 'W4', proposals: 3, participation: 61 },
-    { week: 'W5', proposals: 2, participation: 53 }
-  ]
+  const votingHistory = []
 
-  const voteDistribution = [
-    { name: 'Yes', value: 15420000, color: '#10b981' },
-    { name: 'No', value: 8930000, color: '#ef4444' },
-    { name: 'Abstain', value: 2100000, color: '#6b7280' }
-  ]
+  const voteDistribution = []
 
   const formatNumber = (num) => {
     if (num >= 1000000) {
@@ -262,7 +216,8 @@ const Voting = () => {
         <div className="flex items-center space-x-4">
           <div className="text-right">
             <p className="text-sm text-gray-500 dark:text-gray-400">Your Voting Power</p>
-            <p className="text-lg font-bold text-gray-900 dark:text-white">125,000 HRV</p>
+            <p className="text-lg font-bold text-gray-900 dark:text-white">&mdash;</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400">No wallet connected</p>
           </div>
           <div className="w-12 h-12 bg-gradient-to-r from-green-500 to-emerald-600 rounded-lg flex items-center justify-center">
             <Vote className="w-6 h-6 text-white" />
@@ -306,9 +261,13 @@ const Voting = () => {
                 <div>
                   <p className="text-sm font-medium text-green-600 dark:text-green-400">Participation Rate</p>
                   <p className="text-2xl font-bold text-green-900 dark:text-green-100">
-                    {((activeProposals.reduce((sum, p) => sum + p.participation, 0) / activeProposals.length) || 0).toFixed(1)}%
+                    {activeProposals.length === 0
+                      ? '—'
+                      : `${(activeProposals.reduce((sum, p) => sum + p.participation, 0) / activeProposals.length).toFixed(1)}%`}
                   </p>
-                  <p className="text-sm text-green-600 dark:text-green-400">Average across proposals</p>
+                  <p className="text-sm text-green-600 dark:text-green-400">
+                    {activeProposals.length === 0 ? 'No votes have been held' : 'Average across proposals'}
+                  </p>
                 </div>
                 <div className="p-3 bg-green-500 rounded-lg">
                   <Users className="w-6 h-6 text-white" />
@@ -329,9 +288,13 @@ const Voting = () => {
                 <div>
                   <p className="text-sm font-medium text-purple-600 dark:text-purple-400">Your Participation</p>
                   <p className="text-2xl font-bold text-purple-900 dark:text-purple-100">
-                    {activeProposals.filter(p => p.hasVoted).length}/{activeProposals.length}
+                    {activeProposals.length === 0
+                      ? '—'
+                      : `${activeProposals.filter(p => p.hasVoted).length}/${activeProposals.length}`}
                   </p>
-                  <p className="text-sm text-purple-600 dark:text-purple-400">Proposals voted on</p>
+                  <p className="text-sm text-purple-600 dark:text-purple-400">
+                    {activeProposals.length === 0 ? 'No votes have been held' : 'Proposals voted on'}
+                  </p>
                 </div>
                 <div className="p-3 bg-purple-500 rounded-lg">
                   <TrendingUp className="w-6 h-6 text-white" />
@@ -351,11 +314,22 @@ const Voting = () => {
         </TabsList>
 
         <TabsContent value="active" className="space-y-6">
+          {activeProposals.length === 0 ? (
+            <Card className="border-0 shadow-lg">
+              <CardContent>
+                <EmptyState>
+                  No proposals are open for voting. None have ever been made — the governance
+                  validators are not written yet.
+                </EmptyState>
+              </CardContent>
+            </Card>
+          ) : (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {activeProposals.map((proposal) => (
               <VotingCard key={proposal.id} proposal={proposal} />
             ))}
           </div>
+          )}
         </TabsContent>
 
         <TabsContent value="analytics" className="space-y-6">
@@ -372,6 +346,12 @@ const Voting = () => {
                   <CardDescription>Current voting breakdown for active proposals</CardDescription>
                 </CardHeader>
                 <CardContent>
+                  {voteDistribution.length === 0 ? (
+                    <EmptyState>
+                      No votes have been cast, so there is no distribution to show.
+                    </EmptyState>
+                  ) : (
+                  <>
                   <ResponsiveContainer width="100%" height={300}>
                     <RechartsPieChart>
                       <Pie
@@ -415,6 +395,8 @@ const Voting = () => {
                       </div>
                     ))}
                   </div>
+                  </>
+                  )}
                 </CardContent>
               </Card>
             </motion.div>
@@ -431,6 +413,11 @@ const Voting = () => {
                   <CardDescription>Weekly voting participation rates</CardDescription>
                 </CardHeader>
                 <CardContent>
+                  {votingHistory.length === 0 ? (
+                    <EmptyState>
+                      No participation to chart. No vote has ever been held.
+                    </EmptyState>
+                  ) : (
                   <ResponsiveContainer width="100%" height={300}>
                     <BarChart data={votingHistory}>
                       <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
@@ -452,6 +439,7 @@ const Voting = () => {
                       />
                     </BarChart>
                   </ResponsiveContainer>
+                  )}
                 </CardContent>
               </Card>
             </motion.div>

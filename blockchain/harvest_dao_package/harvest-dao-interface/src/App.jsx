@@ -69,17 +69,15 @@ function App() {
                   </motion.div>
                 </div>
                 
+                {/* No wallet is connected, and none can be: there is no chain
+                    and no DAO to connect to. The address shown here was an
+                    Ethereum `0x…` one, which HARVEST would never use — Cardano
+                    addresses are bech32 `addr1…`. */}
                 <div className="flex items-center space-x-4">
-                  <div className="flex items-center space-x-2 bg-green-100 dark:bg-green-900/30 px-3 py-1 rounded-full">
-                    <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
-                    <span className="text-sm font-medium text-green-700 dark:text-green-300">
-                      Connected
-                    </span>
-                  </div>
-                  
-                  <div className="bg-gray-100 dark:bg-gray-700 px-3 py-1 rounded-lg">
-                    <span className="text-sm font-mono text-gray-700 dark:text-gray-300">
-                      0x1234...5678
+                  <div className="flex items-center space-x-2 bg-gray-100 dark:bg-gray-700 px-3 py-1 rounded-full">
+                    <div className="w-2 h-2 bg-gray-400 rounded-full"></div>
+                    <span className="text-sm font-medium text-gray-600 dark:text-gray-300">
+                      Not connected
                     </span>
                   </div>
                 </div>

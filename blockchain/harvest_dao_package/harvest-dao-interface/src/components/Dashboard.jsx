@@ -14,67 +14,24 @@ import {
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
 import { Badge } from '@/components/ui/badge'
+import EmptyState from '@/components/EmptyState'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar } from 'recharts'
 
 const Dashboard = () => {
-  // Mock data for charts
-  const treasuryData = [
-    { month: 'Jan', value: 45.2 },
-    { month: 'Feb', value: 47.8 },
-    { month: 'Mar', value: 49.1 },
-    { month: 'Apr', value: 51.3 },
-    { month: 'May', value: 52.7 },
-    { month: 'Jun', value: 52.7 },
-  ]
+  // No chain is deployed, nothing is funded, and no proposal has ever been
+  // made, so there is no data to show — and these arrays are empty rather than
+  // filled with sample figures. They previously held a funded treasury: a curve
+  // rising to $52.7M, and an allocation of HRV, stablecoins and "yield bearing"
+  // assets. A dashboard asserting $52.7M for an unfunded treasury is not a
+  // mockup of the design, it is a claim about the world, and a false one.
+  const treasuryData = []
+  const assetAllocation = []
+  const votingActivity = []
 
-  const assetAllocation = [
-    { name: 'HRV Tokens', value: 30000000, percentage: 56.9, color: '#10b981' },
-    { name: 'Stablecoins', value: 15000000, percentage: 28.4, color: '#3b82f6' },
-    { name: 'L1 Assets', value: 2500000, percentage: 4.7, color: '#8b5cf6' },
-    { name: 'Yield Bearing', value: 5267857, percentage: 10.0, color: '#f59e0b' },
-  ]
-
-  const votingActivity = [
-    { week: 'W1', proposals: 2, votes: 145 },
-    { week: 'W2', proposals: 3, votes: 289 },
-    { week: 'W3', proposals: 1, votes: 156 },
-    { week: 'W4', proposals: 4, votes: 378 },
-  ]
-
-  const recentProposals = [
-    {
-      id: 1,
-      title: "Increase Node Handler Rewards",
-      status: "active",
-      votes: 1247,
-      timeLeft: "2 days",
-      support: 67
-    },
-    {
-      id: 2,
-      title: "Treasury Diversification Strategy",
-      status: "passed",
-      votes: 2156,
-      timeLeft: "Executed",
-      support: 78
-    },
-    {
-      id: 3,
-      title: "Governance Parameter Update",
-      status: "rejected",
-      votes: 892,
-      timeLeft: "Ended",
-      support: 34
-    },
-    {
-      id: 4,
-      title: "Community Grant Program",
-      status: "pending",
-      votes: 0,
-      timeLeft: "5 days",
-      support: 0
-    }
-  ]
+  // No proposals exist. The four that were listed here — including a "Treasury
+  // Diversification Strategy" recorded as passed with 2,156 votes — described
+  // governance that has never taken place.
+  const recentProposals = []
 
   const getStatusIcon = (status) => {
     switch (status) {
@@ -117,8 +74,8 @@ const Dashboard = () => {
           </p>
         </div>
         <div className="flex items-center space-x-2 text-sm text-gray-500 dark:text-gray-400">
-          <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
-          <span>Last updated: 2 minutes ago</span>
+          <div className="w-2 h-2 bg-gray-400 rounded-full"></div>
+          <span>UI mockup — not connected to any chain</span>
         </div>
       </div>
 
@@ -134,10 +91,9 @@ const Dashboard = () => {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm font-medium text-green-600 dark:text-green-400">Treasury Value</p>
-                  <p className="text-2xl font-bold text-green-900 dark:text-green-100">$52.7M</p>
+                  <p className="text-2xl font-bold text-green-900 dark:text-green-100">$0</p>
                   <div className="flex items-center mt-1">
-                    <ArrowUpRight className="w-4 h-4 text-green-500" />
-                    <span className="text-sm text-green-600 dark:text-green-400">+5.2%</span>
+                    <span className="text-sm text-green-600 dark:text-green-400">Unfunded</span>
                   </div>
                 </div>
                 <div className="p-3 bg-green-500 rounded-lg">
@@ -158,10 +114,9 @@ const Dashboard = () => {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm font-medium text-blue-600 dark:text-blue-400">Active Members</p>
-                  <p className="text-2xl font-bold text-blue-900 dark:text-blue-100">1,247</p>
+                  <p className="text-2xl font-bold text-blue-900 dark:text-blue-100">0</p>
                   <div className="flex items-center mt-1">
-                    <ArrowUpRight className="w-4 h-4 text-blue-500" />
-                    <span className="text-sm text-blue-600 dark:text-blue-400">+12.3%</span>
+                    <span className="text-sm text-blue-600 dark:text-blue-400">No chain deployed</span>
                   </div>
                 </div>
                 <div className="p-3 bg-blue-500 rounded-lg">
@@ -182,10 +137,9 @@ const Dashboard = () => {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm font-medium text-purple-600 dark:text-purple-400">Active Proposals</p>
-                  <p className="text-2xl font-bold text-purple-900 dark:text-purple-100">5</p>
+                  <p className="text-2xl font-bold text-purple-900 dark:text-purple-100">0</p>
                   <div className="flex items-center mt-1">
-                    <ArrowDownRight className="w-4 h-4 text-purple-500" />
-                    <span className="text-sm text-purple-600 dark:text-purple-400">-2 from last week</span>
+                    <span className="text-sm text-purple-600 dark:text-purple-400">None yet</span>
                   </div>
                 </div>
                 <div className="p-3 bg-purple-500 rounded-lg">
@@ -206,10 +160,9 @@ const Dashboard = () => {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm font-medium text-orange-600 dark:text-orange-400">Voting Power</p>
-                  <p className="text-2xl font-bold text-orange-900 dark:text-orange-100">89.2%</p>
+                  <p className="text-2xl font-bold text-orange-900 dark:text-orange-100">&mdash;</p>
                   <div className="flex items-center mt-1">
-                    <ArrowUpRight className="w-4 h-4 text-orange-500" />
-                    <span className="text-sm text-orange-600 dark:text-orange-400">+3.1%</span>
+                    <span className="text-sm text-orange-600 dark:text-orange-400">DAO not deployed</span>
                   </div>
                 </div>
                 <div className="p-3 bg-orange-500 rounded-lg">
@@ -235,6 +188,11 @@ const Dashboard = () => {
               <CardDescription>Monthly treasury value in millions USD</CardDescription>
             </CardHeader>
             <CardContent>
+              {treasuryData.length === 0 ? (
+                <EmptyState>
+                  No treasury yet. Nothing has been funded, so there is nothing to chart.
+                </EmptyState>
+              ) : (
               <ResponsiveContainer width="100%" height={300}>
                 <LineChart data={treasuryData}>
                   <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
@@ -259,6 +217,7 @@ const Dashboard = () => {
                   />
                 </LineChart>
               </ResponsiveContainer>
+              )}
             </CardContent>
           </Card>
         </motion.div>
@@ -275,6 +234,12 @@ const Dashboard = () => {
               <CardDescription>Current treasury asset distribution</CardDescription>
             </CardHeader>
             <CardContent>
+              {assetAllocation.length === 0 ? (
+                <EmptyState>
+                  The treasury holds no assets, so there is nothing to allocate.
+                </EmptyState>
+              ) : (
+              <>
               <ResponsiveContainer width="100%" height={300}>
                 <PieChart>
                   <Pie
@@ -313,6 +278,8 @@ const Dashboard = () => {
                   </div>
                 ))}
               </div>
+              </>
+              )}
             </CardContent>
           </Card>
         </motion.div>
@@ -330,6 +297,11 @@ const Dashboard = () => {
             <CardDescription>Latest governance proposals and their status</CardDescription>
           </CardHeader>
           <CardContent>
+            {recentProposals.length === 0 ? (
+              <EmptyState>
+                No proposals yet. The governance validators are not written, so no proposal can be made.
+              </EmptyState>
+            ) : (
             <div className="space-y-4">
               {recentProposals.map((proposal) => (
                 <div 
@@ -363,6 +335,7 @@ const Dashboard = () => {
                 </div>
               ))}
             </div>
+            )}
           </CardContent>
         </Card>
       </motion.div>

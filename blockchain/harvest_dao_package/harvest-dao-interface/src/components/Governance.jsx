@@ -20,12 +20,15 @@ import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Progress } from '@/components/ui/progress'
+import EmptyState from '@/components/EmptyState'
 
 const Governance = () => {
   const [editingParameter, setEditingParameter] = useState(null)
   const [parameterValues, setParameterValues] = useState({})
 
-  // Mock governance data
+  // These are the *designed* parameter values, not live ones — they mirror the
+  // defaults in `proposal_manager.py`. None has been set on a chain, because
+  // there is no chain; hence `lastChanged` below.
   const governanceParameters = [
     {
       id: 'proposal_threshold',
@@ -34,7 +37,7 @@ const Governance = () => {
       currentValue: '1,000,000',
       unit: 'HRV',
       category: 'Proposals',
-      lastChanged: '2024-07-15',
+      lastChanged: 'Never set',
       changeRequirement: 'Supermajority (67%)',
       icon: Vote
     },
@@ -45,7 +48,7 @@ const Governance = () => {
       currentValue: '7',
       unit: 'days',
       category: 'Voting',
-      lastChanged: '2024-06-20',
+      lastChanged: 'Never set',
       changeRequirement: 'Supermajority (67%)',
       icon: Clock
     },
@@ -56,7 +59,7 @@ const Governance = () => {
       currentValue: '5',
       unit: '%',
       category: 'Voting',
-      lastChanged: '2024-08-01',
+      lastChanged: 'Never set',
       changeRequirement: 'Supermajority (67%)',
       icon: Percent
     },
@@ -67,7 +70,7 @@ const Governance = () => {
       currentValue: '2',
       unit: 'days',
       category: 'Execution',
-      lastChanged: '2024-05-10',
+      lastChanged: 'Never set',
       changeRequirement: 'Supermajority (67%)',
       icon: Shield
     },
@@ -78,104 +81,22 @@ const Governance = () => {
       currentValue: '51',
       unit: '%',
       category: 'Voting',
-      lastChanged: '2024-04-25',
+      lastChanged: 'Never set',
       changeRequirement: 'Supermajority (67%)',
       icon: CheckCircle
     }
   ]
 
-  const nodeHandlers = [
-    {
-      id: 1,
-      address: '0x1234...5678',
-      name: 'Node Handler Alpha',
-      status: 'Active',
-      joinDate: '2024-01-15',
-      proposalsReviewed: 23,
-      uptime: 99.8,
-      reputation: 'Excellent'
-    },
-    {
-      id: 2,
-      address: '0x2345...6789',
-      name: 'Node Handler Beta',
-      status: 'Active',
-      joinDate: '2024-02-20',
-      proposalsReviewed: 18,
-      uptime: 98.5,
-      reputation: 'Good'
-    },
-    {
-      id: 3,
-      address: '0x3456...7890',
-      name: 'Node Handler Gamma',
-      status: 'Active',
-      joinDate: '2024-03-10',
-      proposalsReviewed: 15,
-      uptime: 99.2,
-      reputation: 'Good'
-    }
-  ]
+  // No Node Handlers have been appointed, and no treasury committee exists.
+  // What was listed here were three of each, with Ethereum `0x…` addresses —
+  // wrong platform as well as wrong fact: HARVEST addresses are Cardano bech32
+  // (`addr1…`), and Cardano credentials are key hashes, not hex addresses.
+  const nodeHandlers = []
 
-  const treasuryCommittee = [
-    {
-      id: 1,
-      address: '0x4567...8901',
-      name: 'Treasury Admin Alpha',
-      role: 'Lead Administrator',
-      joinDate: '2024-01-10',
-      transactionsApproved: 45,
-      status: 'Active'
-    },
-    {
-      id: 2,
-      address: '0x5678...9012',
-      name: 'Treasury Admin Beta',
-      role: 'Financial Analyst',
-      joinDate: '2024-01-15',
-      transactionsApproved: 38,
-      status: 'Active'
-    },
-    {
-      id: 3,
-      address: '0x6789...0123',
-      name: 'Treasury Admin Gamma',
-      role: 'Risk Manager',
-      joinDate: '2024-02-01',
-      transactionsApproved: 32,
-      status: 'Active'
-    }
-  ]
+  const treasuryCommittee = []
 
-  const recentChanges = [
-    {
-      id: 1,
-      parameter: 'Quorum Threshold',
-      oldValue: '3%',
-      newValue: '5%',
-      proposalId: 'PROP-2024-015',
-      date: '2024-08-01',
-      status: 'Executed'
-    },
-    {
-      id: 2,
-      parameter: 'Voting Period',
-      oldValue: '5 days',
-      newValue: '7 days',
-      proposalId: 'PROP-2024-012',
-      date: '2024-06-20',
-      status: 'Executed'
-    },
-    {
-      id: 3,
-      parameter: 'Execution Delay',
-      oldValue: '1 day',
-      newValue: '2 days',
-      proposalId: 'PROP-2024-008',
-      date: '2024-05-10',
-      status: 'Executed'
-    }
-  ]
+  // No parameter has ever been changed, because no proposal has ever been made.
+  const recentChanges = []
 
   const handleEditParameter = (parameterId) => {
     setEditingParameter(parameterId)
@@ -454,6 +375,12 @@ const Governance = () => {
                 <CardDescription>Authorized validators for the HARVEST PoA network</CardDescription>
               </CardHeader>
               <CardContent>
+                {nodeHandlers.length === 0 ? (
+                  <EmptyState>
+                    No Node Handlers have been appointed. None can be until the node software
+                    exists and the chain is running.
+                  </EmptyState>
+                ) : (
                 <div className="space-y-4">
                   {nodeHandlers.map((handler) => (
                     <div 
@@ -494,6 +421,7 @@ const Governance = () => {
                     </div>
                   ))}
                 </div>
+                )}
               </CardContent>
             </Card>
           </motion.div>
@@ -511,6 +439,12 @@ const Governance = () => {
                 <CardDescription>Multi-signature treasury management team</CardDescription>
               </CardHeader>
               <CardContent>
+                {treasuryCommittee.length === 0 ? (
+                  <EmptyState>
+                    No treasury committee. There is no treasury to hold in multi-signature, and no
+                    keys to distribute.
+                  </EmptyState>
+                ) : (
                 <div className="space-y-4">
                   {treasuryCommittee.map((member) => (
                     <div 
@@ -546,6 +480,7 @@ const Governance = () => {
                     </div>
                   ))}
                 </div>
+                )}
               </CardContent>
             </Card>
           </motion.div>
@@ -563,6 +498,12 @@ const Governance = () => {
                 <CardDescription>Recent governance parameter modifications</CardDescription>
               </CardHeader>
               <CardContent>
+                {recentChanges.length === 0 ? (
+                  <EmptyState>
+                    No parameter has ever been changed. The values on the Parameters tab are the
+                    designed defaults, not settings in force.
+                  </EmptyState>
+                ) : (
                 <div className="space-y-4">
                   {recentChanges.map((change) => (
                     <div 
@@ -593,6 +534,7 @@ const Governance = () => {
                     </div>
                   ))}
                 </div>
+                )}
               </CardContent>
             </Card>
           </motion.div>

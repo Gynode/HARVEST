@@ -112,23 +112,26 @@ const Sidebar = ({ activeSection, setActiveSection, sidebarOpen, setSidebarOpen 
                   <Users className="w-4 h-4 text-green-600 dark:text-green-400" />
                   <span className="text-xs text-green-700 dark:text-green-300">Members</span>
                 </div>
-                <span className="text-xs font-bold text-green-800 dark:text-green-200">1,247</span>
+                <span className="text-xs font-bold text-green-800 dark:text-green-200">None</span>
               </div>
               <div className="flex items-center justify-between">
                 <div className="flex items-center space-x-2">
                   <TrendingUp className="w-4 h-4 text-green-600 dark:text-green-400" />
-                  <span className="text-xs text-green-700 dark:text-green-300">TVL</span>
+                  <span className="text-xs text-green-700 dark:text-green-300">Treasury</span>
                 </div>
-                <span className="text-xs font-bold text-green-800 dark:text-green-200">$52.7M</span>
+                <span className="text-xs font-bold text-green-800 dark:text-green-200">Unfunded</span>
               </div>
               <div className="flex items-center justify-between">
                 <div className="flex items-center space-x-2">
                   <Shield className="w-4 h-4 text-green-600 dark:text-green-400" />
-                  <span className="text-xs text-green-700 dark:text-green-300">Active</span>
+                  <span className="text-xs text-green-700 dark:text-green-300">Proposals</span>
                 </div>
-                <span className="text-xs font-bold text-green-800 dark:text-green-200">5 Proposals</span>
+                <span className="text-xs font-bold text-green-800 dark:text-green-200">None yet</span>
               </div>
             </div>
+            <p className="text-[10px] text-green-700 dark:text-green-300 mt-3 leading-tight">
+              UI mockup — not connected to any chain.
+            </p>
           </div>
         </motion.div>
       )}

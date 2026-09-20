@@ -91,8 +91,16 @@ Components: `Dashboard`, `Proposals`, `Voting`, `Treasury`, `Governance`, `Sideb
 primitives under `src/components/ui/`.
 
 **It is not connected to anything.** A search of `src/` for `fetch(`, `axios`, `localhost`, `127.0.0.1`, and
-`http://` returns nothing but an SVG asset; `Proposals.jsx` defines its data as a local `const proposals = [...]`.
+`http://` returns nothing but an SVG asset; `Proposals.jsx` defines its data as a local `const proposals = []`.
 There is no API layer, no contract binding, no wallet integration.
+
+**Swept to the true configuration on 2026-09-19.** Every screen previously rendered invented data — a $52.7M
+treasury, an allocation of HRV and stablecoins, three yield strategies ("USDC Compound", "DAI Yearn"), five
+proposals with vote counts, three Node Handlers and three committee members with Ethereum `0x…` addresses —
+and this file described it only as "hardcoded". A dashboard asserting $52.7M for an unfunded treasury is not a
+mockup of a design; it is a claim about the world, and to anyone but its author it reads as one. The data
+arrays are now empty, `components/EmptyState.jsx` says why on each screen, and the header reads "Not connected"
+rather than showing a connected wallet.
 
 ### 2.4 Documentation
 
@@ -309,21 +317,20 @@ Do not resolve any of these by assumption.
    `.gitmodules`; absorbing it means deleting `website/.git` and discarding that history. Neither was done —
    it is ignored. Now that the repo-root site has been rewritten, decide whether `website/`'s whitepaper
    content should be folded into it, kept separate, or dropped.
-5. **`treasury_manager.py`'s demo still claims a funded treasury, and its valuation double-counts.** Run it as
-   §4 instructs and it prints a **$52,767,857.14 treasury** — 300,000,000 HRV at $0.10, 10M USDC, 5M ADA at
-   $0.50, 5M DAI — with Compound and Yearn yield strategies and an `AssetType.LP_TOKEN`. Every part of that
-   contradicts settled decisions: the treasury is unfunded, HRV has no value, and DAI/Compound/Yearn are not
-   on Cardano. The documents were corrected on 2026-09-18; this demo block was missed.
+5. ~~`treasury_manager.py`'s demo claims a funded treasury~~ — **FIXED 2026-09-19.** It printed a
+   **$52,767,857.14 treasury** with Compound and Yearn strategies. It now reports what is true: **$0.00**, no
+   assets, no yield strategies, no committee, and both guards holding — a funding transfer stops at the status
+   check, and rebalancing an empty portfolio is refused.
 
-   **The figure is also wrong on its own terms.** The four assets add to $47.5M, but the report says $52.77M,
-   because `get_total_treasury_value_usd()` adds each yield strategy's value to the asset total —
-   while `add_yield_strategy()` had already moved that allocation *out* of `asset.balance` and
-   `get_total_treasury_value_usd()` never reduced `asset.value_usd` to match. So the same money is counted
-   twice, once as the balance it left and once as the strategy it entered. Anyone porting this file should
-   port the intent, not this function.
+   **The valuation double-count was fixed too.** The four assets had added to $47.5M while the report said
+   $52.77M, because `get_total_treasury_value_usd()` summed each yield strategy's value on top of the asset
+   totals while `add_yield_strategy()` had already moved that allocation out of `asset.balance` — and
+   `asset.value_usd` was never reduced to match. `add_yield_strategy` and `remove_yield_strategy` now move
+   `value_usd` with `balance`, so a round trip leaves the total where it started.
 
-   `onchain_design.md` gives the fix: reduce the demo to the true configuration and drop the non-Cardano
-   assets.
+   **And the interface was swept the same way** — see §2.3. Both are why this session's earlier count of open
+   items was wrong: it listed the demo as outstanding while the same fabricated figures sat in five React
+   components.
 
 ---
 
@@ -409,7 +416,6 @@ Aiken can be written** — that was the gate. The starting points are:
    of locked CNT, so nothing touching HRV works without it and its design is already settled — then the
    governance validator, the treasury validator, and the parameter/config validator. Then node software,
    P2P, storage, and the Chain Follower.
-4. **Somewhere along the way, two smaller jobs:** find the remaining HRV supply (§3.3, item 1 — no longer
-   blocking, but the `voting_supply` parameter wants a real number), and fix `treasury_manager.py`'s demo,
-   which still prints a funded $52.77M treasury with EVM assets, an HRV price, and a valuation that
-   double-counts its own yield strategies (§3.3, item 5).
+4. **Find the remaining HRV supply** (§3.3, item 1 — no longer blocking, but the `voting_supply` parameter
+   wants a real number). The fabricated-figure jobs are done: `treasury_manager.py`'s demo and the React
+   interface both report the true, empty configuration now.

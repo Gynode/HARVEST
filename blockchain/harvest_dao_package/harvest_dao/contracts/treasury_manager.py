@@ -356,8 +356,16 @@ class TreasuryManager:
         
         self.yield_strategies[name] = strategy
         
-        # Update asset balance (move to yield strategy)
+        # Update asset balance (move to yield strategy).
+        #
+        # `value_usd` has to move with `balance`, or the asset is counted twice:
+        # once as the balance it still claims to hold, and again as the strategy
+        # it was moved into. `get_total_treasury_value_usd()` sums `value_usd`
+        # and then adds each strategy's value on top, so leaving `value_usd`
+        # untouched inflates the total by the full allocated amount.
+        price_per_unit = asset.value_usd / asset.balance if asset.balance else 0
         asset.balance -= allocated_amount
+        asset.value_usd -= allocated_amount * price_per_unit
         asset.last_updated = int(time.time())
         
         # Record transaction
@@ -386,9 +394,14 @@ class TreasuryManager:
         
         strategy = self.yield_strategies[name]
         
-        # Return assets to treasury (assuming no loss for simplicity)
+        # Return assets to treasury (assuming no loss for simplicity).
+        #
+        # `value_usd` is restored on the same basis it was reduced in
+        # `add_yield_strategy`, so a round trip leaves the total where it started.
         asset = self.assets[strategy.asset_symbol]
+        price_per_unit = asset.value_usd / asset.balance if asset.balance else 0
         asset.balance += strategy.allocated_amount
+        asset.value_usd += strategy.allocated_amount * price_per_unit
         asset.last_updated = int(time.time())
         
         # Record transaction
@@ -612,64 +625,54 @@ if __name__ == "__main__":
     
     print("HARVEST DAO Treasury Manager Initialized")
     
-    # Add treasury committee members
-    print("\n--- Adding Treasury Committee Members ---")
-    committee_members = ["Treasury_Admin_1", "Treasury_Admin_2", "Treasury_Admin_3", "Node_Handler_1"]
-    for member in committee_members:
-        success, msg = treasury_manager.add_treasury_committee_member(member)
-        print(f"Add {member}: {msg}")
-    
-    # Add initial assets to treasury
-    print("\n--- Adding Initial Assets ---")
-    initial_assets = [
-        ("HRV", AssetType.HRV, 300_000_000, 0.10),  # 300M HRV at $0.10 each
-        ("USDC", AssetType.STABLECOIN, 10_000_000, 1.00),  # 10M USDC
-        ("ADA", AssetType.L1_TOKEN, 5_000_000, 0.50),  # 5M ADA at $0.50 each
-        ("DAI", AssetType.STABLECOIN, 5_000_000, 1.00),  # 5M DAI
-    ]
-    
-    for symbol, asset_type, balance, price in initial_assets:
-        value_usd = balance * price
-        success, msg = treasury_manager.add_asset(symbol, asset_type, balance, value_usd)
-        print(f"Add {symbol}: {msg}")
-    
-    # Add yield strategies
-    print("\n--- Adding Yield Strategies ---")
-    yield_strategies = [
-        ("USDC_Compound", "USDC", "Compound", 4.5, "low", 2_000_000),
-        ("ADA_Staking", "ADA", "Cardano_Staking", 5.2, "low", 1_000_000),
-        ("DAI_Yearn", "DAI", "Yearn", 6.8, "medium", 1_500_000),
-    ]
-    
-    for name, asset, protocol, apy, risk, amount in yield_strategies:
-        success, msg = treasury_manager.add_yield_strategy(name, asset, protocol, apy, risk, amount)
-        print(f"Add {name}: {msg}")
-    
-    # Generate treasury report
+    # ------------------------------------------------------------------
+    # This demo runs against the treasury's ACTUAL configuration: empty.
+    #
+    # It previously built a funded treasury — 300,000,000 HRV at $0.10 each,
+    # 10M USDC, 5M ADA, 5M DAI, and three yield strategies — and reported a
+    # $52.7M balance. None of that was real, and parts of it are not even
+    # possible: the treasury is unfunded, HRV has no price, and DAI, Compound
+    # and Yearn are not on Cardano. Running the file would print a funded
+    # treasury with a price per HRV.
+    #
+    # What is worth demonstrating is the state the DAO is actually in, and
+    # that the guards hold when there is nothing behind them.
+    # ------------------------------------------------------------------
+    print("Treasury holdings: none.")
+    print("Funding is being sourced; the target is 2027. See treasury_funding_roadmap.md.")
+
+    # The treasury's true state.
     print("\n--- Treasury Report ---")
     report = treasury_manager.get_treasury_report()
-    
+
     print(f"Total Treasury Value: ${report['total_value_usd']:,.2f}")
-    print(f"Total Yield Value: ${report['total_yield_value_usd']:,.2f}")
-    print(f"Operating Expenses Coverage: {report['operating_expenses']['months_covered']:.1f} months")
-    
-    print("\nAsset Breakdown:")
-    for symbol, data in report['asset_breakdown'].items():
-        print(f"  {symbol}: {data['balance']:,} (${data['value_usd']:,.2f}, {data['percentage']:.1f}%)")
-    
-    print("\nAsset Type Allocation:")
-    for asset_type, data in report['asset_type_allocation'].items():
-        print(f"  {asset_type}: {data['percentage']:.1f}% (target: {data['target_percentage']:.1f}%)")
-    
-    print("\nYield Strategies:")
-    for name, data in report['yield_strategies'].items():
-        print(f"  {name}: {data['allocated_amount']:,} {data['asset']} @ {data['apy']}% APY ({data['risk_level']} risk)")
-    
-    # Test portfolio rebalancing
-    print("\n--- Portfolio Rebalancing Analysis ---")
+    print(f"Assets held: {len(report['asset_breakdown'])}")
+    print(f"Yield strategies: {len(report['yield_strategies'])}")
+    print(f"Treasury committee members: {report['treasury_committee_size']}")
+
+    # A funding transfer from an empty treasury. It stops at the status check
+    # here; approved, it would stop at the next one — there is no HRV asset in
+    # the treasury to pay from.
+    print("\n--- Attempting a Funding Transfer From an Empty Treasury ---")
+    success, msg, proposal_id = proposal_manager.submit_proposal(
+        proposer="HARVEST_Foundation",
+        title="Fund a community grant",
+        description="Demonstrates that a funding request cannot be paid from an unfunded treasury.",
+        proposal_type=ProposalType.FUNDING_REQUEST,
+        requested_amount=1_000_000,
+        recipient_address="addr1_demo_recipient",
+    )
+    print(f"Submit proposal: {msg}")
+
+    if proposal_id is not None:
+        success, msg = treasury_manager.execute_funding_proposal(proposal_id, "HARVEST_Foundation")
+        print(f"Execute: {msg}")
+
+    # Rebalancing a portfolio with nothing in it.
+    print("\n--- Portfolio Rebalancing ---")
     success, msg = treasury_manager.rebalance_portfolio()
     print(f"Rebalancing: {msg}")
-    
+
     print(f"\nTotal treasury transactions: {len(treasury_manager.transactions)}")
     print(f"Total blockchain transactions: {len(mock_chain.pending_transactions)}")
 

@@ -153,6 +153,10 @@ $100,000 that holds nothing.
 saying that the on-chain treasury holds a converted asset. Until they say so, "30% of the treasury is backed"
 has no defined referent — and a reader is entitled to assume the treasury holds fiat, which it cannot.
 
+**Fulfilled 2026-12-07.** All three now state that the treasury is a Cardano script address holding ADA and
+native tokens only, that fiat is converted off-chain before entry, that the conversion is the trust hole, and
+that **zero fiat and zero on-chain assets** are held today.
+
 ---
 
 ## D. Quorum is denominated against the one number that is unknown — **SETTLED: D2**

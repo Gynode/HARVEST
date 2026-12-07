@@ -23,7 +23,7 @@ new file.
 | **HRV coin** | **Minted on Cardano mainnet as a Cardano Native Token (CNT): 1,000,000,000.** This is the *only* HRV — the sidechain represents the locked CNT and does not mint its own. Two wallets have since been lost — remaining supply unconfirmed. |
 | **NFTs** | 3,125 designed NFTs, minted on the sidechain, bridged from Cardano. |
 | **Node Handlers (Masters)** | Authorised validators. Round-robin block production, minimal hardware (dual-core, 8 GB RAM, 250 GB SSD, 10 Mbps). |
-| **HARVEST DAO** | Governance over treasury, proposals, quadratic voting. The treasury is **unfunded** — it still has to be funded with actual fiat, so HRV has no value yet. Funding is **being sourced**, no source is named, and **2027** is the target. QSTP and Project Catalyst were both removed as sources on 2026-09-19. |
+| **HARVEST DAO** | Governance over treasury, proposals, quadratic voting. The treasury is **unfunded and holds nothing** — funding arrives as fiat converted into an on-chain asset on entry, so HRV has no value yet. Funding is **being sourced**, no source is named, and **2027** is the target. QSTP and Project Catalyst were both removed as sources on 2026-09-19. |
 | **Platform** | **Cardano / Plutus**, eUTxO, via the Cardano Sidechain Toolkit. On-chain code in **Aiken**. |
 
 **Current direction (decided 2026-09-18):** the sidechain + DAO work in `blockchain/` is the real HARVEST,
@@ -102,9 +102,10 @@ Settled by the user. These override whatever the older documents say.
    **50,000,000** figure in the DAO package and treasury docs is stale.
 4. **One HRV, no second supply.** The CNT is locked on mainnet under a Plutus script and the sidechain
    represents the locked amount; it does not mint its own HRV. Sidechain supply is bounded by what is locked.
-5. **HRV value — none yet.** The treasury is unfunded and still has to be funded with actual fiat. The
-   backing-derived shape is right, but the backing is **fiat**, not ADA — the **$0.01 / $0.002 / $500,000**
-   figures were wrong and have been removed.
+5. **HRV value — none yet.** The treasury is unfunded and holds nothing; fiat is raised off-chain and
+   converted into an on-chain asset on entry, so the treasury never holds fiat. The backing-derived shape is
+   right, but the backing is that converted asset — not the fiat, and not necessarily ADA — the **$0.01 /
+   $0.002 / $500,000** figures were wrong and have been removed.
 
 **The stale documents have been rewritten** (2026-09-18): the six files in `harvest_dao_package/`, plus §4,
 §6.1 and §7 of `harvest_blockchain_architecture.md` and the supply lines in the two technical documentation
@@ -183,11 +184,12 @@ The on-chain design is settled and Aiken is installed, so **nothing here blocks 
    the target. QSTP and Project Catalyst were both removed as sources on 2026-09-19, so
    `treasury_funding_roadmap.md` now names none. The amount and asset of the request still have to be
    restated before anything is applied for.
-3. **Three documents describe the treasury as holding fiat.** The decision is that it holds on-chain assets
-   with fiat converted on entry (above), but `corrected_hrv_valuation.md`, `treasury_funding_roadmap.md` and
-   `treasury_summary.md` still say value comes from funding "the treasury" with "actual fiat"
-   without saying it becomes a converted asset first — which the chain cannot deliver. The wording pass is
-   owed. See `onchain_design.md` §C.
+3. ~~**Three documents describe the treasury as holding fiat.**~~ **DONE 2026-12-07.** The decision is that
+   it holds on-chain assets with fiat converted on entry (above). `corrected_hrv_valuation.md`,
+   `treasury_funding_roadmap.md` and `treasury_summary.md` now state that the treasury is a Cardano script
+   address holding ADA and native tokens only, that **zero fiat and zero on-chain assets** are held today,
+   that fiat is converted off-chain before entry, and that the conversion is the trust hole. See
+   `onchain_design.md` §C.
 4. **`website/`** — the separate repo (`Gynode/HARVEST-Docusaurus-Site`) holding a *built* sidechain-era site
    with a whitepaper. Adding it as-is would create a gitlink with no `.gitmodules`; absorbing it would discard
    its history. It is ignored. Now that the repo-root site has been rewritten to the current direction, decide

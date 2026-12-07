@@ -33,8 +33,8 @@ HARVEST is a permissioned **Proof-of-Authority (PoA) sidechain for the Cardano e
 ### Direction, as decided on 2026-09-18
 
 The sidechain + DAO material in `blockchain/` is the current project, built on **Cardano / Plutus** (eUTxO,
-via the Cardano Sidechain Toolkit), with on-chain code in **Aiken**. The treasury is unfunded — it still has
-to be funded with actual fiat, so **HRV has no value today**.
+via the Cardano Sidechain Toolkit), with on-chain code in **Aiken**. The treasury is unfunded and holds
+nothing — funding arrives as fiat converted into an on-chain asset on entry — so **HRV has no value today**.
 
 The **RWA positioning is superseded**, but not everything it claimed was wrong. It was published on the repo's
 Docusaurus site until 2026-09-18, when that content was replaced (it remains in git history), and in the
@@ -200,8 +200,9 @@ These override every older document.
 4. **One HRV; there is no second supply.** The CNT is locked on mainnet under a Plutus script and the
    sidechain represents the locked amount. Sidechain supply is bounded by what is locked and can never exceed
    the mainnet supply.
-5. **HRV value = none yet.** The treasury is unfunded and must be funded with actual fiat. Value derives from
-   backing; it is not asserted for the token.
+5. **HRV value = none yet.** The treasury is unfunded and holds zero fiat and zero on-chain assets; funding
+   arrives as fiat converted into an on-chain asset on entry. Value derives from backing; it is not asserted
+   for the token.
 
 **The documents have been brought into line with these** (2026-09-18):
 
@@ -307,11 +308,12 @@ Do not resolve any of these by assumption.
    which is what `treasury_funding_roadmap.md` (renamed from `qstp_treasury_roadmap.md`) now records. The
    amount and asset of the request still have to be restated before anything is applied for: earlier drafts
    specified 100,000 ADA / "$100,000 worth of ADA", both void.
-3. **Three documents describe the treasury as holding fiat.** The decision is that it holds on-chain assets
-   with fiat converted on entry (§3.2), but `corrected_hrv_valuation.md`, `treasury_funding_roadmap.md` and
-   `treasury_summary.md` still say value comes from funding "the treasury" with "actual fiat"
-   without saying it becomes a converted asset first. A reader is entitled to assume otherwise, which the
-   chain cannot deliver. The wording pass is owed. See `onchain_design.md` §C.
+3. ~~**Three documents describe the treasury as holding fiat.**~~ **DONE 2026-12-07.** The decision is that
+   the treasury holds on-chain assets with fiat converted on entry (§3.2). `corrected_hrv_valuation.md`,
+   `treasury_funding_roadmap.md` and `treasury_summary.md` now state that it is a Cardano script address
+   holding ADA and native tokens only, that **zero fiat and zero on-chain assets** are held today, that fiat
+   is converted off-chain before entry, and that the conversion is the trust hole. See `onchain_design.md`
+   §C.
 4. **`website/`** — the separate repository (`Gynode/HARVEST-Docusaurus-Site`) holding a *built*
    sidechain-era site with a whitepaper. Adding it to this repo as-is would create a gitlink with no
    `.gitmodules`; absorbing it means deleting `website/.git` and discarding that history. Neither was done —

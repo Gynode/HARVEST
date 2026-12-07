@@ -30,11 +30,26 @@ treasury. That was wrong in both amount and model — there is no second supply 
 | | |
 |---|---|
 | Standalone value | **$0.00** |
-| Backing today | **none — the treasury is unfunded** |
-| What creates value | funding the treasury with **actual fiat** |
+| Backing today | **none — the treasury is unfunded; it holds zero fiat and zero on-chain assets** |
+| What creates value | funding the on-chain treasury: fiat is converted off-chain into an on-chain asset, which is then deposited at the treasury script address |
 
 Value derives from the treasury; it is not asserted for the token. A per-coin figure is therefore undefined
 until the treasury holds assets.
+
+## What the treasury actually holds
+
+The treasury is **one Cardano script address**, and a script address can hold only ADA and Cardano native
+tokens — HRV and CNT stablecoins such as USDM or DJED. **It cannot hold fiat.** Fiat is raised off-chain,
+converted into an on-chain asset, and only that asset reaches the treasury (`onchain_design.md` §C, decision
+C1). Today it holds **nothing**: zero fiat, zero ADA, zero native tokens.
+
+Two consequences follow, and neither is removed by the word "backed":
+
+- **The backing is whatever the fiat became.** If the conversion is into a stablecoin CNT, HRV is backed by
+  that issuer's promise, not by the currency that was paid in; a depeg or a freeze is invisible to the
+  validator.
+- **The conversion is the trust hole.** The on-chain custody is trustless; the off-chain conversion that
+  precedes it is not, and it is where the money actually enters.
 
 **Void arithmetic.** The following appeared in this package and must not be reused:
 
@@ -44,7 +59,8 @@ until the treasury holds assets.
 - "$500,000 treasury (50M HRV @ $0.01)" — circular: the treasury was being valued at a price derived from
   holding the treasury's own token.
 
-The backing asset is **fiat**, not ADA.
+The backing asset is whichever **on-chain asset** the fiat is converted into — ADA or a stablecoin CNT — not
+fiat itself, and not necessarily ADA.
 
 ## What this means for governance
 

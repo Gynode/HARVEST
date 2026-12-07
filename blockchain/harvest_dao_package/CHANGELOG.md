@@ -3,6 +3,24 @@
 This package's documents have changed models twice, both times because the earlier model was wrong. This file
 exists so the superseded numbers are not reintroduced.
 
+## 2026-12-07 — The treasury wording says what the chain can actually hold
+
+The on-chain design settled on 2026-09-19 that the treasury is a single Cardano script address holding ADA and
+native tokens, with fiat converted off-chain on entry (`onchain_design.md` §C, decision C1). Three documents
+still described value as coming from funding "the treasury" with "actual fiat", which implies it holds fiat —
+it cannot.
+
+Rewritten to state the decision plainly:
+
+| File | What changed |
+|---|---|
+| `corrected_hrv_valuation.md` | Adds "What the treasury actually holds": ADA and native tokens only; zero fiat and zero on-chain assets today; the backing is whatever the fiat became, and the off-chain conversion is the trust hole |
+| `treasury_funding_roadmap.md` | Distinguishes the fiat being sought from the on-chain asset custodied; adds the trust-hole statement and the open choice of conversion asset/route |
+| `treasury_summary.md` | Same correction; adds the conversion asset and counterparty to what is still to confirm |
+
+`README.md` and the project records (`CLAUDE.md`, `AGENTS.md`, `onchain_design.md` §C) were updated to match.
+No figure was added: the treasury still holds nothing and HRV still has no value.
+
 ## 2026-09-19 — Funding sources removed, and two documents renamed
 
 Decided by the project owner:

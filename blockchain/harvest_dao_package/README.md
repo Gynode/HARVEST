@@ -32,8 +32,9 @@ All four exist as Python with typed interfaces, dataclasses and working demos. T
 
 - **HRV supply is 1,000,000,000**, minted on Cardano mainnet as a Cardano Native Token. There is no separate
   sidechain supply: the sidechain represents the locked CNT. (Earlier versions of this package said 50M.)
-- **HRV has no value today.** The treasury is unfunded and is to be funded with **actual fiat**. Any per-coin
-  figure you find in these documents is void.
+- **HRV has no value today.** The treasury is unfunded and holds nothing: funding arrives as **fiat converted
+  off-chain into an on-chain asset** before entry, because a Cardano script address cannot hold fiat. Any
+  per-coin figure you find in these documents is void.
 - **The platform is Cardano/Plutus**, and on-chain code is to be written in **Aiken**. Python does not run on
   Cardano — the contracts here are a specification to port, not code to complete.
 - **Two wallets were lost** after the mint, so the remaining supply is not yet known.

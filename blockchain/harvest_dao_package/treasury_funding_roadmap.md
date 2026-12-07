@@ -8,14 +8,26 @@ neither is Project Catalyst.** Funding is being sourced, and **2027** is the tar
 
 | | |
 |---|---|
-| Treasury holdings | **none** |
+| Treasury holdings (on-chain) | **none — zero ADA, zero native tokens** |
+| Fiat held by the treasury | **zero — a script address cannot hold fiat** |
 | Treasury value | **$0** |
 | HRV value | **$0 — no backing exists** |
-| Funding required | **actual fiat** |
+| Funding being sought | **fiat, converted off-chain into an on-chain asset before entry** |
 | Source | **being sourced — none named** |
 | Target | **2027** |
 
 Nothing has been contributed and no funding has been secured. This is intent, not a schedule of secured money.
+
+## What the treasury can hold
+
+The treasury is a Cardano script address, so it can hold only ADA and native tokens. **Fiat never enters
+it.** Funding is raised off-chain, converted into an on-chain asset — ADA or a stablecoin CNT such as USDM or
+DJED — and that asset is what the treasury custodies (`onchain_design.md` §C, decision C1). Today there is
+no fiat and no on-chain asset: the treasury holds nothing.
+
+The split matters: the custody half is enforced by the treasury validator, while the conversion half is
+off-chain and unverifiable by any script. The conversion is where the money actually enters, and it is the
+trust hole in an otherwise trustless treasury.
 
 ## What was removed, and why
 
@@ -32,7 +44,8 @@ for treasury backing. Neither is now a source.
 "$100,000 worth of ADA", as the request, and projected treasury values of $500K → $550K → $1M → $2M built on an
 HRV price of $0.01. None of that survives:
 
-- The funding asset is **fiat**, not ADA.
+- Funding is raised in **fiat**; the treasury never holds it. The fiat is converted into an on-chain asset
+  (ADA or a stablecoin CNT) before entry, and that asset is what backs HRV.
 - HRV has no price, so no treasury value can be projected from holding it. See `corrected_hrv_valuation.md`.
 - No funding has been requested or secured, from any source.
 
@@ -53,7 +66,9 @@ funding proposal and there is nothing to pay it from.
 
 **Funding:**
 
-- [ ] Decide the amount and the asset of the request — fiat, and no figure has been set
+- [ ] Decide the amount of the fiat request and which on-chain asset it will be converted into (ADA or a
+      stablecoin CNT) — no figure and no asset have been chosen
+- [ ] Decide the conversion route and counterparty, and record that this off-chain step is the trust hole
 - [ ] Identify the sources being pursued, and record them when they are real
 - [ ] Financial projections that do not rely on an HRV price
 - [ ] Any legal or entity structure the chosen sources require

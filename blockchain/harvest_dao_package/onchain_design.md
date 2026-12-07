@@ -252,6 +252,23 @@ not a native script `after`, so the timelock and the proposal check stay in one 
 Note this is where **C** bites: a script address can hold ADA and native tokens. Whatever the treasury
 custodies must be an on-chain asset.
 
+**Decisions taken while implementing the treasury validator (2026-12-07):**
+
+- **The payout asset is HRV**, matching `treasury_manager.py`'s `execute_funding_proposal`. The HRV policy id
+  and asset name are script parameters.
+- **`Funding.recipient` is a payment key hash**, not a full address; script recipients are not payable by this
+  rule. The check is a single credential equality.
+- **Exact, unsplit payment:** exactly one output pays exactly `funding.amount` of HRV to that key hash.
+- **Change is confined:** every other output must return to the treasury address or be the proposal's own
+  continuation (the state-NFT output, pinned to the governance address).
+- **A proposal is genuine only if it carries the governance state NFT** — anyone can pay a UTxO to the
+  governance script address with a forged datum, so address alone is not identity.
+
+**Gap found while implementing it, and not fixed:** the governance validator's `Execute` transition does not
+require a treasury spend. A `Passed` funding proposal can therefore be marked `Executed` without payment,
+which burns the authorisation. Closing it means binding `Execute` to a treasury input (or requiring committee
+signatures on `Execute`); it is left as an open decision rather than silently changing the lifecycle.
+
 ---
 
 ## 3. Voting power's source of truth (`§2`, item 3)
@@ -323,12 +340,12 @@ The build order is:
 Each is a separate script with its own tests. `harvest_dao/tests/` is empty and Aiken's `test` blocks are
 where the property tests in `dao_deployment_steps.md` §4 belong.
 
-**Implementation status, 2026-12-07:** steps **1 and 2 are written and tested** — the bridge lock rules and
-validator (33 tests total before governance), then the governance lifecycle rules and spend validator
-(36 more; 69 passing in `aiken check`, both scripts emitted by `aiken build`). Step 2's **creation path is
-not deployed**: proposals are created by minting the state NFT, and that policy is still unwritten, so the
-spend validator handles every transition *after* creation. Step 3 (treasury) and step 4 (config) are
-unwritten.
+**Implementation status, 2026-12-07:** steps **1–3 are written and tested** — the bridge lock rules and
+validator, the governance lifecycle rules and spend validator, and the treasury rules and spend validator
+(26 more tests; 95 passing in `aiken check`; `lock.lock.spend`, `governance.governance.spend` and
+`treasury.treasury.spend` all emitted by `aiken build`). Step 2's **creation path is not deployed**: proposals
+are created by minting the state NFT, and that policy is still unwritten, so the spend validator handles every
+transition *after* creation. Step 4 (config/parameter) is unwritten.
 
 ## Also found, and separate from all of the above
 

@@ -8,12 +8,15 @@
 //// ## How the proposal UTxO is threaded
 ////
 //// The spent UTxO carries the proposal datum and a **state NFT**. The
-//// continuing output is the one output holding that NFT, and its inline datum
-//// must decode to a `ProposalDatum`; the requested transition must then be
-//// valid against the old one. Requiring possession of the NFT identifies the
-//// continuation without the validator needing to know its own script hash —
-//// which is what would otherwise force the circular "parameterise the script
-//// by its own hash" deployment.
+//// continuing output is the one output holding that NFT **at the same address
+//// the spent UTxO came from**, and its inline datum must decode to a
+//// `ProposalDatum`; the requested transition must then be valid against the old
+//// one. The address is read from the spend's own input, not from a script-hash
+//// parameter — so the continuation is pinned to the app's address without the
+//// circular "parameterise the script by its own hash" deployment. That pin is
+//// load-bearing: without it the NFT could be carried to an address the executor
+//// controls, and from there a hand-written datum would pass as a proposal to
+//// the treasury validator, which identifies genuine proposals by the NFT.
 ////
 //// ## What this validator does not do yet
 ////
@@ -42,7 +45,9 @@ use aiken/collection/list
 use aiken/crypto.{VerificationKeyHash}
 use aiken/interval.{Finite}
 use cardano/assets.{AssetName, PolicyId, quantity_of}
-use cardano/transaction.{InlineDatum, OutputReference, Transaction}
+use cardano/transaction.{
+  InlineDatum, OutputReference, Transaction, resolve_input,
+}
 use harvest/governance as gov
 use harvest/types
 
@@ -99,17 +104,27 @@ validator governance(
   spend(
     datum: Option<Data>,
     redeemer: types.GovernanceAction,
-    _own_ref: OutputReference,
+    own_ref: OutputReference,
     tx: Transaction,
   ) {
     expect Some(raw_datum) = datum
     expect old: types.ProposalDatum = raw_datum
 
-    // Identify the continuation by the state NFT, and decode its datum.
+    // The continuation must be at the address being spent from, not merely
+    // carrying the state NFT. Without the address pin, an executor could send
+    // the NFT to an address they control and from then on present a hand-crafted
+    // `ProposalDatum` as a genuine proposal; the treasury validator (which
+    // identifies genuine proposals by this NFT) would believe it. Comparing to
+    // the spent output's own address pins the continuation without the script
+    // needing to know its own hash.
+    let spent = resolve_input(tx.inputs, own_ref)
+
+    // Identify the continuation by the state NFT **and** the script address,
+    // and decode its datum.
     expect Some(continuing) = list.find(
       tx.outputs,
       fn(output) {
-        quantity_of(output.value, state_nft_policy, state_nft_name) == 1
+        quantity_of(output.value, state_nft_policy, state_nft_name) == 1 && output.address == spent.address
       },
     )
     expect InlineDatum(new_datum) = continuing.datum

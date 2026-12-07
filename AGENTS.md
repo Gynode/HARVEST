@@ -126,17 +126,34 @@ Created 2026-09-19 with `aiken new`, once `onchain_design.md` had settled what t
 | `lib/harvest/voting.ak` | The voting rules ported from `voting_mechanism.py`, with 23 tests — several of them degenerate-configuration cases, see below |
 | `lib/harvest/bridge.ak` | The bridge lock's release rules, with 10 tests. Design in `blockchain/bridge_design.md` |
 | `lib/harvest/governance.ak` | **The proposal lifecycle rules** — review, start voting, vote, finalize, cancel, execute, creation — with 36 tests. Pure functions; the Python `proposal_manager.py` is the specification |
+| `lib/harvest/treasury.ak` | **Treasury spend rules** — proposal authorisation (Passed FundingRequest, exact payment, timelock), change confinement, M-of-N committee — with 26 tests |
 | `validators/lock.ak` | **The bridge lock script** — a thin shell around `bridge.ak`'s rules. Parameterised by attester set, threshold and policy id |
-| `validators/governance.ak` | **The governance spend script** — a thin shell around `governance.ak`, plus signatures and the validity interval. Threads the proposal UTxO by a state NFT; reads `voting_supply` from a config reference input |
+| `validators/governance.ak` | **The governance spend script** — a thin shell around `governance.ak`, plus signatures and the validity interval. Threads the proposal UTxO by a state NFT pinned to its own address; reads `voting_supply` from a config reference input |
+| `validators/treasury.ak` | **The treasury spend script** — verifies the named proposal carries the governance state NFT, decodes it, and calls `treasury.ak`. The payout asset is HRV; `recipient` is a payment key hash |
 
-`aiken check` runs **69 tests, all passing**. `aiken build` emits `plutus.json` containing `lock.lock.spend`
-and `governance.governance.spend`.
+`aiken check` runs **95 tests, all passing**. `aiken build` emits `plutus.json` containing `lock.lock.spend`,
+`governance.governance.spend` and `treasury.treasury.spend`.
 
 **The governance validator's limits are written into its header, not glossed:** it does **not** accept
 creation transactions (the state-NFT mint policy is phase 4/3 and unwritten), it **trusts the snapshot map**
 the proposer supplies (shape is checked, truth is not — an epoch snapshot oracle or Node Handler attestation
 is the missing piece), and votes are limited to **one per block, per proposal** because each vote spends and
 recreates the proposal UTxO. `creation_is_valid` exists and is tested so the mint policy can reuse it.
+
+**Two findings from the treasury work (2026-12-07), both recorded in `onchain_design.md`:**
+
+- **The governance continuation is pinned to the script's own address.** The validator finds the continuing
+  output by the state NFT **and** `output.address == spent.address` (read from its own input, so no self-hash
+  parameter is needed). Without that pin an executor could carry the NFT to an address they control and then
+  present a hand-written `ProposalDatum`; the treasury validator, which identifies genuine proposals by that
+  NFT, would have accepted it.
+- **`Execute` is not bound to a treasury spend.** A `Passed` funding proposal can be marked `Executed`
+  without a payment, burning the authorisation. That is still open — closing it needs `Execute` to require a
+  treasury input or committee signatures.
+
+**Treasury decisions:** payout asset is **HRV** (matches `treasury_manager.py`), `recipient` is a **payment key
+hash** (script recipients excluded), the payment is **exact and unsplit**, and every other output must return
+to the treasury address or be the proposal's continuation. See `onchain_design.md` §2.
 
 **More compiler traps found on 2026-12-07, all silent exits with no diagnostic (v1.1.23):** record spread
 inside a `test` body (fine in a normal function — build test datums through helper functions); a validator

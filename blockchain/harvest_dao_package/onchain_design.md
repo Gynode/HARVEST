@@ -273,12 +273,19 @@ shape should be chosen once, with that migration in mind.
 **How the commitment is verified** — this is the part that has to be got right, because an unverified
 snapshot is just a trusted third party with extra steps:
 
-- **If the snapshot is small:** store the map itself in the datum. Then no proof is needed and there is
-  nothing to trust — the validator reads the power directly. This is why 3b is recommended at this scale.
+- **If the snapshot is small:** store the map itself in the datum and the validator reads the power
+  directly. **Correction, 2026-12-07 — this is not "nothing to trust", as earlier drafts of this section
+  said.** No *inclusion proof* is needed, but the map is supplied by the **proposer** when the proposal is
+  created, so a proposer can inflate their own weight unless someone checks the map against history. Until
+  an epoch-boundary snapshot oracle or a Node Handler attestation exists, the small-map form is a
+  *trusted* input. The implemented rules (`lib/harvest/governance.ak`) check the map's **shape** — non-empty,
+  non-negative entries, positive total — and state plainly that they do not check its **truth**. This is the
+  main open design issue in the governance validator.
 - **If the snapshot is a Merkle root:** for the commitment to be trustworthy, the root must be *checkable*
   against the ledger. The practical construction is for the snapshot to be taken at a Cardano **epoch
   boundary**, so the root can be recomputed from chain history by anyone. Absent that, the root is an
-  assertion by whoever posted it, and the DAO trusts that party.
+  assertion by whoever posted it, and the DAO trusts that party. The same epoch-oracle work that makes the
+  root trustworthy is what would fix the small-map form.
 
 **Delegation, given B:** voting power is own + delegated-in − delegated-away. Two sub-decisions:
 
@@ -315,6 +322,13 @@ The build order is:
 
 Each is a separate script with its own tests. `harvest_dao/tests/` is empty and Aiken's `test` blocks are
 where the property tests in `dao_deployment_steps.md` §4 belong.
+
+**Implementation status, 2026-12-07:** steps **1 and 2 are written and tested** — the bridge lock rules and
+validator (33 tests total before governance), then the governance lifecycle rules and spend validator
+(36 more; 69 passing in `aiken check`, both scripts emitted by `aiken build`). Step 2's **creation path is
+not deployed**: proposals are created by minting the state NFT, and that policy is still unwritten, so the
+spend validator handles every transition *after* creation. Step 3 (treasury) and step 4 (config) are
+unwritten.
 
 ## Also found, and separate from all of the above
 

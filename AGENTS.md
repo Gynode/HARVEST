@@ -122,13 +122,28 @@ Created 2026-09-19 with `aiken new`, once `onchain_design.md` had settled what t
 | Path | What it is |
 |------|-----------|
 | `aiken.toml` | `gynode/harvest-onchain`, compiler `v1.1.23`, Plutus `v3`, depends on `aiken-lang/stdlib` `v3.1.0` |
-| `lib/harvest/types.ak` | Shared types: `ProposalType`, `ProposalStatus`, `VoteChoice`, `VotingType`, `VotingParameters`, `VotingPower`, `Snapshot`, `Tally`, `ProposalDatum`, `Funding` |
+| `lib/harvest/types.ak` | Shared types: `ProposalType`, `ProposalStatus`, `VoteChoice`, `VotingType`, `VotingParameters`, `VotingPower`, `Snapshot`, `Tally`, `ProposalDatum`, `Funding`, `ConfigDatum`, `GovernanceAction` |
 | `lib/harvest/voting.ak` | The voting rules ported from `voting_mechanism.py`, with 23 tests — several of them degenerate-configuration cases, see below |
 | `lib/harvest/bridge.ak` | The bridge lock's release rules, with 10 tests. Design in `blockchain/bridge_design.md` |
+| `lib/harvest/governance.ak` | **The proposal lifecycle rules** — review, start voting, vote, finalize, cancel, execute, creation — with 36 tests. Pure functions; the Python `proposal_manager.py` is the specification |
 | `validators/lock.ak` | **The bridge lock script** — a thin shell around `bridge.ak`'s rules. Parameterised by attester set, threshold and policy id |
-| `validators/` | Otherwise empty: the governance, treasury and parameter validators are not written |
+| `validators/governance.ak` | **The governance spend script** — a thin shell around `governance.ak`, plus signatures and the validity interval. Threads the proposal UTxO by a state NFT; reads `voting_supply` from a config reference input |
 
-`aiken check` runs **33 tests, all passing**. `aiken build` emits `plutus.json` containing `lock.lock.spend`.
+`aiken check` runs **69 tests, all passing**. `aiken build` emits `plutus.json` containing `lock.lock.spend`
+and `governance.governance.spend`.
+
+**The governance validator's limits are written into its header, not glossed:** it does **not** accept
+creation transactions (the state-NFT mint policy is phase 4/3 and unwritten), it **trusts the snapshot map**
+the proposer supplies (shape is checked, truth is not — an epoch snapshot oracle or Node Handler attestation
+is the missing piece), and votes are limited to **one per block, per proposal** because each vote spends and
+recreates the proposal UTxO. `creation_is_valid` exists and is tested so the mint policy can reuse it.
+
+**More compiler traps found on 2026-12-07, all silent exits with no diagnostic (v1.1.23):** record spread
+inside a `test` body (fine in a normal function — build test datums through helper functions); a validator
+named the same as a module it imports (alias the import: `use harvest/governance as gov`); and a **typed
+datum containing a `Dict`** (the governance validator declares `datum: Option<Data>` and casts in the body
+instead). `list.concat` was briefly suspected and is fine. If `aiken build` exits 1 silently while
+`aiken check` passes, suspect datum/datum-shaped codegen rather than logic.
 
 **What the tests do not cover, stated so it is not mistaken for coverage:** every test exercises a pure
 function in `lib/`. **The validator body in `validators/lock.ak` is type-checked but never executed** — the

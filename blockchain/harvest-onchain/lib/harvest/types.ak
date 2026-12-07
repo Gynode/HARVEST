@@ -7,6 +7,7 @@
 //// are all deliberately absent.
 
 use aiken/collection/dict.{Dict}
+use aiken/crypto.{VerificationKeyHash}
 
 /// The kind of proposal, which selects its default voting parameters.
 ///
@@ -139,6 +140,13 @@ pub type ProposalDatum {
   /// `onchain_design.md` §1 exists: the snapshot is one growing list, this is
   /// another, and both have to move together.
   voters: List<ByteArray>,
+  /// Who has already submitted a Node Handler review.
+  ///
+  /// The Python kept review objects keyed by reviewer and refused a second
+  /// review from the same handler. A bare counter cannot express that, so the
+  /// list is carried and the rule checks membership. It is bounded by the Node
+  /// Handler set, which is small.
+  reviewers: List<ByteArray>,
   review_approvals: Int,
   review_rejections: Int,
   voting_start_ms: Option<Int>,
@@ -152,4 +160,31 @@ pub type ProposalDatum {
 pub type Funding {
   amount: Int,
   recipient: ByteArray,
+}
+
+/// The governance configuration committed at the config script address.
+///
+/// `onchain_design.md` §D settled that quorum is denominated against a
+/// governance-set `voting_supply`, never the minted 1,000,000,000. The
+/// parameter/config validator (phase 4) will govern updates to this datum and
+/// extend it with the remaining parameters; the governance validator reads
+/// only `voting_supply` today, from a reference input, so the denominator can
+/// never be a field of the proposal its proposer controls.
+pub type ConfigDatum {
+  voting_supply: Int,
+}
+
+/// The redeemer of the governance spend validator.
+///
+/// `reviewer` and `voter` are credentials, not just names: the spend shell also
+/// requires each in `tx.extra_signatories`, because a datum field is data until
+/// a signature check makes it an authorisation. The rules in
+/// `governance.ak` take them as arguments so they stay pure and testable.
+pub type GovernanceAction {
+  Review { reviewer: VerificationKeyHash, approve: Bool }
+  StartVoting
+  Vote { voter: VerificationKeyHash, choice: VoteChoice }
+  Finalize
+  Cancel
+  Execute
 }

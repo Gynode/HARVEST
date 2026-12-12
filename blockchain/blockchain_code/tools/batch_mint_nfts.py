@@ -15,7 +15,7 @@ class MockBlockchainStateForMinting:
 # --- Configuration ---
 CONTRACT_OWNER_ADDRESS = "HARVEST_NFT_Admin"  # The address authorized to mint NFTs
 INITIAL_HOLDING_ADDRESS = "HARVEST_NFT_Treasury_Wallet"  # Where minted NFTs will initially be sent
-NUMBER_OF_NFTS_TO_MINT = 3125
+NUMBER_OF_NFTS_TO_MINT = 3124  # #0000 is reserved as the project's Discord icon
 
 # --- Initialize NFT Contract ---
 mock_chain_state = MockBlockchainStateForMinting()
@@ -32,7 +32,7 @@ def batch_mint_nfts():
 
     for i in range(1, NUMBER_OF_NFTS_TO_MINT + 1):
         # Placeholder for actual metadata URI. 
-        # In a real scenario, these would come from a list/database of your 3125 unique metadata URIs.
+        # In a real scenario, these would come from a list/database of your 3124 unique metadata URIs.
         metadata_uri = f"ipfs://your_ipfs_gateway/HARVEST_NFT_Metadata/{i}.json"
         
         token_id, msg = nft_contract.mint_nft(

@@ -47,7 +47,8 @@ in the ones that fail catastrophically.
 
 ## 2. Settled: what is locked, and what the validator is made of
 
-**A. The asset is a Cardano native token with a known policy id.** HRV, and separately the 3,125 NFTs. The
+**A. The asset is a Cardano native token with a known policy id.** HRV, and separately the 3,124 NFTs (not
+yet minted). The
 lock script is parameterised by the policy id, so one validator serves both — or two deployments, one per
 policy.
 

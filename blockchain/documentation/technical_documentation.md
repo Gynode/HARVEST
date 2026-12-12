@@ -99,7 +99,7 @@ The `hrv_token.py` module is a **Python prototype**, not a Cardano smart contrac
 
 ### 4.3. NFT Smart Contract
 
-The `nft_contract.py` module defines the smart contract for managing the 3125 NFTs on the HARVEST sidechain. It supports:
+The `nft_contract.py` module defines the smart contract for managing the 3,124 NFTs on the HARVEST sidechain. It supports:
 
 *   **NFT Minting**: Creation of new unique NFTs, with minting typically restricted to the contract owner.
 *   **NFT Transfer**: Secure transfer of NFTs between users.

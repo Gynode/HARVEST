@@ -5,7 +5,8 @@ that governs its treasury. Built on Cardano/Plutus; on-chain code in **Aiken**.
 
 - **HRV coin** — a Cardano native token, **1,000,000,000 minted on mainnet**. It is the only HRV: the sidechain
   represents the locked token rather than minting its own. Used for transaction fees, governance and rewards.
-- **3,125 NFTs** — minted on the sidechain, bridged to and from Cardano.
+- **3,124 NFTs** — designed for the collection; **#0000** is reserved as the project's Discord icon. **None
+  has been minted yet**, and the sidechain that would hold them does not exist.
 - **Node Handlers (Masters)** — authorised validators producing blocks in round-robin order on minimal
   hardware (dual-core CPU, 8 GB RAM, 250 GB SSD, 10 Mbps).
 - **HARVEST DAO** — proposals with Node Handler review, quadratic voting, and a multi-signature treasury. The

@@ -16,8 +16,9 @@ HARVEST is a permissioned **Proof-of-Authority (PoA) sidechain for the Cardano e
   the only HRV: the sidechain represents the locked CNT rather than minting its own. Used for transaction fees,
   governance and in-app rewards. Two wallets have since been lost, so the amount actually remaining is
   unconfirmed — see §3.
-- **NFTs** — 3,125 designed NFTs minted on the sidechain. Cardano-minted NFTs are locked on the mainnet and
-  represented as wrapped NFTs on HARVEST, and vice versa.
+- **NFTs** — **3,124 designed NFTs** for the collection, plus **#0000**, which is reserved as the project's
+  Discord icon. **None has been minted yet**, and the artwork is not currently located. When minted, Cardano
+  NFTs are locked on the mainnet and represented as wrapped NFTs on HARVEST, and vice versa.
 - **Node Handlers (Masters)** — the authorised validators. Round-robin block production at a fixed interval,
   authorised by identity and reputation rather than stake or computation. Minimum spec: dual-core CPU,
   8 GB RAM, 250 GB SSD, 10 Mbps up/down, Ubuntu 20.04+.
@@ -57,7 +58,7 @@ or any connection to Cardano. There is no chain state, no mempool, no storage la
 |------|---------------------|
 | `core_components/poa_consensus.py` | Round-robin leader selection: `select_leader(height)` returns `node_handlers[height % len]`. That part is coherent. The rest is not: `create_block()` sets `height = len(transactions)` — block height derived from the transaction count, which is wrong — and signs the block with the literal string `"signed_by_leader"`. `validate_block()` returns `True` unconditionally with a `# Placeholder for actual validation logic` comment. |
 | `smart_contracts/hrv_token.py` | In-memory `dict` of balances. `transfer`/`mint`/`burn` mutate the dict and `print`. No signing, no authorisation beyond an `owner` string comparison, no persistence. |
-| `smart_contracts/nft_contract.py` | Same shape for NFTs: an in-memory `nfts` dict, a monotonic `token_counter`, `metadata_uri` stored as given, `royalty_percentage` hardcoded to `0` as a placeholder. Its `__main__` mints all 3,125 NFTs into a dict. |
+| `smart_contracts/nft_contract.py` | Same shape for NFTs: an in-memory `nfts` dict, a monotonic `token_counter`, `metadata_uri` stored as given, `royalty_percentage` hardcoded to `0` as a placeholder. Its `__main__` mints the 3,124 collection NFTs into a dict. |
 | `tools/harvest_cli.py` | An `argparse` skeleton whose handlers `print` things like `"Balance for {addr}: 1000 HRV (placeholder)"`. The imports of the core components are **commented out**. It does not call anything. |
 | `tools/harvest_wallet.py` | Basic wallet sketch. Same standard. |
 | `tools/harvest_explorer.py` | Explorer sketch. Same standard. |

@@ -16,9 +16,15 @@ tokens**, the two pieces still missing before every validator has a creation pat
 | **Proposal state NFT** | one proposal UTxO at the governance script address | Without it, anyone can send a hand-written `ProposalDatum` claiming `Passed` to the governance address, and the treasury — which identifies genuine proposals by this NFT — would accept it |
 | **Config NFT** | the single `ConfigDatum` UTxO | The governance validator reads `voting_supply` from a reference input carrying this NFT; without a one-shot mint, an attacker can create a second "config" UTxO and choose their own quorum denominator |
 
+**Deferred by the user, 2026-12-12.** The 3,124-piece membership collection is **a whole project of its own**,
+and work on it starts **only once the blockchain is running**. This plan covers the two governance state
+tokens and nothing else; the membership collection is named below solely so the boundary is unambiguous.
+Nothing in the two mint policies depends on it, and nothing here should grow into it.
+
 **Explicitly out of scope:**
 
-- **The 3,125 membership / Node Handler NFTs.** They are part of the project's token model but no validator
+- **The 3,124 membership / Node Handler NFTs** (plus **#0000**, reserved as the founder's Discord icon).
+  **None has been minted yet.** They are part of the project's token model but no validator
   in `blockchain/harvest-onchain/` reads them, and no on-chain mint policy or metadata exists for them here.
   Bringing them on-chain is a separate plan; quietly folding them into this one would invent a design.
 - **The sidechain.** HRV on the sidechain is a representation of locked CNT and is not governed by these

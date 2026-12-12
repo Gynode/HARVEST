@@ -61,8 +61,9 @@ if __name__ == "__main__":
     user2 = "UserB"
 
     print("\n--- Minting NFTs ---")
-    # Mint 3125 NFTs as requested by the user
-    for i in range(1, 3126):
+    # Mint the 3,124 collection NFTs. #0000 is reserved as the project's
+    # Discord icon and is deliberately not minted here.
+    for i in range(1, 3124 + 1):
         metadata_uri = f"ipfs://QmVy.../{i}.json" # Placeholder URI
         nft_contract.mint_nft(user1, metadata_uri, contract_owner_address)
 

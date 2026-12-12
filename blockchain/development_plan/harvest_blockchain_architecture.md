@@ -108,7 +108,8 @@ Upon receiving a new block, other Node Handlers will:
 
 ### 6.2. NFT Integration
 
-The 3125 designed NFTs will be minted and managed on the HARVEST sidechain. The sidechain's architecture will support:
+The 3,124 designed NFTs will be minted and managed on the HARVEST sidechain (#0000 is reserved as the
+project's Discord icon). The sidechain's architecture will support:
 
 *   **Efficient Minting**: Low-cost and fast minting of NFTs, making it accessible for creators and users.
 *   **Seamless Transfers**: Quick and inexpensive transfer of NFTs between users.

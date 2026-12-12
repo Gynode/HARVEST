@@ -10,14 +10,15 @@ sidebar_position: 1
 **HARVEST DAO** that governs its treasury.
 
 A sidechain is a separate chain that runs alongside Cardano rather than replacing it. HARVEST is designed to
-carry two things: the **HRV token**, and a collection of **3,125 NFTs** — both of which can be moved between
-the two chains.
+carry two things: the **HRV token**, and a collection of **3,124 NFTs** (plus **#0000**, the project's
+Discord icon) — both of which are intended to move between the two chains.
 
 ## The pieces
 
 - **[HRV](/docs/hrv-token)** — a Cardano native token. It is locked on Cardano mainnet and represented on the
   sidechain. The sidechain never mints its own.
-- **[The NFTs](/docs/nfts)** — 3,125 of them, in five tiers, moved the same way.
+- **[The NFTs](/docs/nfts)** — 3,124 of them, in five tiers, intended to move the same way; #0000 is the
+  Discord icon.
 - **[Node Handlers](/docs/node-handlers)** — the authorised validators that produce blocks, in round-robin
   order, on modest hardware.
 - **[Governance](/docs/governance)** — proposals, quadratic voting, and a multi-signature treasury.

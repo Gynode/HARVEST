@@ -45,7 +45,7 @@ To receive HRV, simply provide your HARVEST wallet address to the sender. Your a
 
 ## 3. Managing Your NFTs
 
-HARVEST supports the minting and transfer of Non-Fungible Tokens (NFTs). Your 3125 unique NFTs will be managed on this sidechain, allowing for efficient and low-cost transactions.
+HARVEST supports the minting and transfer of Non-Fungible Tokens (NFTs). Your 3,124 unique NFTs will be managed on this sidechain, allowing for efficient and low-cost transactions.
 
 ### 3.1. Viewing Your NFTs
 

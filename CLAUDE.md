@@ -21,7 +21,7 @@ new file.
 | Asset | Detail |
 |-------|--------|
 | **HRV coin** | **Minted on Cardano mainnet as a Cardano Native Token (CNT): 1,000,000,000.** This is the *only* HRV — the sidechain represents the locked CNT and does not mint its own. Two wallets have since been lost — remaining supply unconfirmed. |
-| **NFTs** | 3,125 designed NFTs, minted on the sidechain, bridged from Cardano. |
+| **NFTs** | 3,124 designed NFTs for the collection, plus **#0000**, reserved as the project's Discord icon. **Not yet minted**; the artwork is not currently located. |
 | **Node Handlers (Masters)** | Authorised validators. Round-robin block production, minimal hardware (dual-core, 8 GB RAM, 250 GB SSD, 10 Mbps). |
 | **HARVEST DAO** | Governance over treasury, proposals, quadratic voting. The treasury is **unfunded and holds nothing** — funding arrives as fiat converted into an on-chain asset on entry, so HRV has no value yet. Funding is **being sourced**, no source is named, and **2027** is the target. QSTP and Project Catalyst were both removed as sources on 2026-09-19. |
 | **Platform** | **Cardano / Plutus**, eUTxO, via the Cardano Sidechain Toolkit. On-chain code in **Aiken**. |

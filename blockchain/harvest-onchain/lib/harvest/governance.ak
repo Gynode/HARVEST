@@ -102,6 +102,22 @@ fn same_funding(a: Option<types.Funding>, b: Option<types.Funding>) -> Bool {
   }
 }
 
+/// Whether the committed parameter change is unchanged.
+///
+/// A lifecycle transition must not be able to swap the values a
+/// `ParameterChange` proposal was voted on — that would turn the vote into an
+/// approval of whatever the executor later substituted.
+fn same_config(
+  a: Option<types.ConfigDatum>,
+  b: Option<types.ConfigDatum>,
+) -> Bool {
+  when (a, b) is {
+    (None, None) -> True
+    (Some(x), Some(y)) -> x.voting_supply == y.voting_supply
+    _ -> False
+  }
+}
+
 /// Whether every snapshot entry is byte-for-byte unchanged.
 ///
 /// A vote must not be able to move the goalposts it is measured against.
@@ -149,7 +165,7 @@ pub fn preserves_core(
   ) && snapshot_preserved(old.snapshot, new.snapshot) && same_funding(
     old.funding,
     new.funding,
-  )
+  ) && same_config(old.parameter_change, new.parameter_change)
 }
 
 // ---------------------------------------------------------------------------
@@ -183,6 +199,23 @@ pub fn creation_is_valid(proposal: types.ProposalDatum) -> Bool {
         None -> True
         Some(_) -> False
       }
+  } && parameter_change_is_well_formed(proposal)
+}
+
+/// A `parameter_change` proposal must commit the exact config it asks for, and
+/// no other proposal type may carry one.
+///
+/// The parameter validator compares the replacement datum to this commitment,
+/// so a missing or degenerate value here is not a formality: a zero
+/// `voting_supply` would make every later quorum check fail and freeze voting,
+/// and a `Some` value on any other proposal type would give that proposal a
+/// parameter-change power it was never described as having. Both fail closed.
+fn parameter_change_is_well_formed(proposal: types.ProposalDatum) -> Bool {
+  when (proposal.proposal_type, proposal.parameter_change) is {
+    (types.ParameterChange, Some(config)) -> config.voting_supply > 0
+    (types.ParameterChange, None) -> False
+    (_, None) -> True
+    (_, Some(_)) -> False
   }
 }
 
@@ -507,6 +540,7 @@ fn base() -> types.ProposalDatum {
     voting_end_ms: None,
     execution_time_ms: None,
     funding: None,
+    parameter_change: None,
   }
 }
 
@@ -602,6 +636,33 @@ fn funded_request() -> types.ProposalDatum {
     ..base(),
     proposal_type: types.FundingRequest,
     funding: Some(types.Funding { amount: 10, recipient: #"11" }),
+  }
+}
+
+fn parameter_change_request() -> types.ProposalDatum {
+  types.ProposalDatum {
+    ..base(),
+    proposal_type: types.ParameterChange,
+    parameter_change: Some(types.ConfigDatum { voting_supply: 110_000_000 }),
+  }
+}
+
+fn parameter_change_request_without_a_value() -> types.ProposalDatum {
+  types.ProposalDatum { ..base(), proposal_type: types.ParameterChange }
+}
+
+fn general_with_a_parameter_change() -> types.ProposalDatum {
+  types.ProposalDatum {
+    ..base(),
+    parameter_change: Some(types.ConfigDatum { voting_supply: 110_000_000 }),
+  }
+}
+
+fn zero_supply_change() -> types.ProposalDatum {
+  types.ProposalDatum {
+    ..base(),
+    proposal_type: types.ParameterChange,
+    parameter_change: Some(types.ConfigDatum { voting_supply: 0 }),
   }
 }
 
@@ -809,6 +870,25 @@ fn executed_from_voting() -> types.ProposalDatum {
   types.ProposalDatum { ..voting(), status: types.Executed }
 }
 
+fn passed_parameter_change() -> types.ProposalDatum {
+  types.ProposalDatum {
+    ..passed(),
+    proposal_type: types.ParameterChange,
+    parameter_change: Some(types.ConfigDatum { voting_supply: 110_000_000 }),
+  }
+}
+
+fn executed_parameter_change() -> types.ProposalDatum {
+  types.ProposalDatum { ..passed_parameter_change(), status: types.Executed }
+}
+
+fn executed_parameter_change_with_swapped_value() -> types.ProposalDatum {
+  types.ProposalDatum {
+    ..executed_parameter_change(),
+    parameter_change: Some(types.ConfigDatum { voting_supply: 1 }),
+  }
+}
+
 // --- Creation ---------------------------------------------------------------
 
 test a_well_formed_proposal_is_created() {
@@ -843,6 +923,24 @@ test creation_rejects_degenerate_voting_parameters() {
   creation_is_valid(created_with(zero_duration())) == False && creation_is_valid(
     created_with(zero_quorum()),
   ) == False && creation_is_valid(created_with(zero_approval())) == False
+}
+
+test creation_accepts_a_parameter_change_committing_its_value() {
+  creation_is_valid(parameter_change_request())
+}
+
+test creation_rejects_a_parameter_change_without_a_value() {
+  // Without a committed value the proposal would authorise nothing specific,
+  // which is the opposite of what the parameter validator needs.
+  creation_is_valid(parameter_change_request_without_a_value()) == False
+}
+
+test creation_rejects_a_zero_supply_parameter_change() {
+  creation_is_valid(zero_supply_change()) == False
+}
+
+test creation_rejects_a_parameter_change_on_another_type() {
+  creation_is_valid(general_with_a_parameter_change()) == False
 }
 
 // --- Review -----------------------------------------------------------------
@@ -1051,6 +1149,20 @@ test execution_waits_for_the_timelock() {
 
 test an_unpassed_proposal_cannot_be_executed() {
   execute_is_valid(voting(), executed_from_voting(), 9_999) == False
+}
+
+test executing_a_parameter_change_preserves_the_committed_value() {
+  execute_is_valid(passed_parameter_change(), executed_parameter_change(), 2_100)
+}
+
+test execution_cannot_swap_the_committed_value() {
+  // The executor must not be able to install a different supply from the one
+  // the electorate voted on, even while marking the proposal Executed.
+  execute_is_valid(
+    passed_parameter_change(),
+    executed_parameter_change_with_swapped_value(),
+    2_100,
+  ) == False
 }
 
 // --- Degenerate configuration ----------------------------------------------

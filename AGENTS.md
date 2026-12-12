@@ -127,12 +127,14 @@ Created 2026-09-19 with `aiken new`, once `onchain_design.md` had settled what t
 | `lib/harvest/bridge.ak` | The bridge lock's release rules, with 10 tests. Design in `blockchain/bridge_design.md` |
 | `lib/harvest/governance.ak` | **The proposal lifecycle rules** — review, start voting, vote, finalize, cancel, execute, creation — with 36 tests. Pure functions; the Python `proposal_manager.py` is the specification |
 | `lib/harvest/treasury.ak` | **Treasury spend rules** — proposal authorisation (Passed FundingRequest, exact payment, timelock), change confinement, M-of-N committee — with 26 tests |
+| `lib/harvest/config.ak` | **Parameter/config update rules** — a Passed `ParameterChange` proposal past its timelock, the replacement datum equal to the value the proposal committed, and the same committee M-of-N rule as the treasury — with 14 tests |
 | `validators/lock.ak` | **The bridge lock script** — a thin shell around `bridge.ak`'s rules. Parameterised by attester set, threshold and policy id |
 | `validators/governance.ak` | **The governance spend script** — a thin shell around `governance.ak`, plus signatures and the validity interval. Threads the proposal UTxO by a state NFT pinned to its own address; reads `voting_supply` from a config reference input |
 | `validators/treasury.ak` | **The treasury spend script** — verifies the named proposal carries the governance state NFT, decodes it, and calls `treasury.ak`. The payout asset is HRV; `recipient` is a payment key hash |
+| `validators/config.ak` | **The parameter/config script** — the only path by which the config datum changes. Requires the named Passed `ParameterChange` proposal as a spent input (which also runs the governance `Execute` transition), exactly one config-NFT continuation at the same address, and committee signatures |
 
-`aiken check` runs **95 tests, all passing**. `aiken build` emits `plutus.json` containing `lock.lock.spend`,
-`governance.governance.spend` and `treasury.treasury.spend`.
+`aiken check` runs **115 tests, all passing**. `aiken build` emits `plutus.json` containing
+`lock.lock.spend`, `governance.governance.spend`, `treasury.treasury.spend` and `config.config.spend`.
 
 **The governance validator's limits are written into its header, not glossed:** it does **not** accept
 creation transactions (the state-NFT mint policy is phase 4/3 and unwritten), it **trusts the snapshot map**
@@ -154,6 +156,18 @@ recreates the proposal UTxO. `creation_is_valid` exists and is tested so the min
 **Treasury decisions:** payout asset is **HRV** (matches `treasury_manager.py`), `recipient` is a **payment key
 hash** (script recipients excluded), the payment is **exact and unsplit**, and every other output must return
 to the treasury address or be the proposal's continuation. See `onchain_design.md` §2.
+
+**Parameter/config validator (2026-12-12):** `ProposalDatum` gained a `parameter_change: Option<ConfigDatum>`
+field. A `ParameterChange` proposal must commit the exact config it asks for; every other type must carry
+`None`. The config script requires (1) that proposal `Passed` and past its `execution_time_ms`, (2) the
+replacement datum equal to the committed value, and (3) the same committee M-of-N rule as the treasury. It
+also requires **exactly one** output carrying the config NFT at the spent address — the governance validator
+reads `voting_supply` from whichever reference input holds that NFT without checking its address, so a second
+config UTxO would let an executor pick the denominator. **Scope is `voting_supply` only**: per-type threshold
+overrides were considered and deferred, because the governance validator does not read them and an unread
+parameter is a misleading one. **Not covered:** the config NFT's one-shot mint policy is unwritten, so
+uniqueness between updates rests on that policy; and `Execute` on the proposal is still not bound to a call of
+this script (the reverse direction is covered).
 
 **More compiler traps found on 2026-12-07, all silent exits with no diagnostic (v1.1.23):** record spread
 inside a `test` body (fine in a normal function — build test datums through helper functions); a validator

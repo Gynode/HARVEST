@@ -52,15 +52,19 @@ Phases 1–6 as complete. **None of that reflects working software.** What actua
   deployable.
 - `harvest-dao-interface/` — React 19 + Vite 6 + Tailwind 4 + shadcn/ui. Renders **hardcoded** data; there
   is not a single `fetch`/`axios`/API call in `src/`. A UI mockup.
-- **Missing entirely:** Plutus/Aiken scripts, the Cardano bridge, the Chain Follower, a node daemon, the P2P
-  layer, genesis, key/wallet management, and any test suite (`harvest_dao/tests/` and `harvest_dao/tools/`
-  are empty directories; there is no test file anywhere in `blockchain/`).
+- `blockchain/harvest-onchain/` — **the exception: real Aiken code that can execute on Cardano.** Four
+  validator scripts (bridge lock, governance, treasury, parameter/config) built on rule modules with **115
+  passing tests** (`aiken check`). See `AGENTS.md` §2.5. Its creation paths (the state-NFT and config-NFT
+  mint policies) are still unwritten.
+- **Missing entirely:** the Cardano bridge's attestation/Chain Follower side, a node daemon, the P2P layer,
+  genesis, key/wallet management, and end-to-end validator tests (the validator bodies are type-checked but
+  never executed; the `harvest_dao/tests/` and `harvest_dao/tools/` Python directories are empty).
 
 ## Layout
 
 | Path | What it is |
 |------|-----------|
-| `blockchain/harvest-onchain/` | **The Aiken project — the only on-chain code that will ever run on Cardano.** Created 2026-09-19. `lib/harvest/` holds `types.ak`, `voting.ak`, `bridge.ak`, `governance.ak` and `treasury.ak` (95 tests); `validators/` holds `lock.ak`, `governance.ak` and `treasury.ak`. The parameter/config validator is not written. `build/` is gitignored. |
+| `blockchain/harvest-onchain/` | **The Aiken project — the only on-chain code that will ever run on Cardano.** Created 2026-09-19. `lib/harvest/` holds `types.ak`, `voting.ak`, `bridge.ak`, `governance.ak`, `treasury.ak` and `config.ak` (115 tests); `validators/` holds `lock.ak`, `governance.ak`, `treasury.ak` and `config.ak`. The two NFT mint policies (proposal creation, config creation) are not written. `build/` is gitignored. |
 | `blockchain/blockchain_code/` | Python prototypes: `core_components/`, `smart_contracts/`, `tools/` |
 | `blockchain/harvest_dao_package/` | The DAO package — contracts, React interface, deployment steps, treasury docs |
 | `blockchain/development_plan/` | Architecture, roadmap, Cardano sidechain research, `todo.md` |
@@ -199,10 +203,9 @@ The on-chain design is settled and Aiken is installed, so **nothing here blocks 
    double-count in `get_total_treasury_value_usd()` is fixed. `AGENTS.md` §3.3 item 5.
 6. **Still missing: `cardano-cli` and `pnpm`.** Not needed to write validators, but needed to deploy to a
    testnet and to run the interface.
-7. **The push to `main`.** Everything is committed; nothing is pushed. `origin/main` is at `77d98a2` and
-   three commits sit local on top of it (`38d90d4`, `730a185`, `4d4f979`). `main` runs the deploy workflow, so
-   a push publishes — it needs the user's go-ahead. The Pages setting that used to be outstanding is **done**
-   (see above).
+7. **The push to `main`.** As of 2026-12-12 everything committed is pushed (`main` == `origin/main`). `main`
+   runs the deploy workflow, so a push publishes — it still needs the user's go-ahead. The Pages setting that
+   used to be outstanding is **done** (see above).
 
 ## Conventions
 

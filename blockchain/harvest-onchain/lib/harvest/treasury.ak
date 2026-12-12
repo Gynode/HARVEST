@@ -320,6 +320,7 @@ fn proposal(
     voting_end_ms: Some(2_000),
     execution_time_ms: Some(2_100),
     funding: Some(funding),
+    parameter_change: None,
   }
 }
 

@@ -154,6 +154,16 @@ pub type ProposalDatum {
   execution_time_ms: Option<Int>,
   /// A `funding_request`'s amount and recipient. `None` for other types.
   funding: Option<Funding>,
+  /// The configuration a `parameter_change` proposal asks to adopt. `None` for
+  /// every other type.
+  ///
+  /// This is what makes a Passed proposal authorise *specific* values rather
+  /// than "whatever the executor supplies". The parameter validator
+  /// (`validators/config.ak` + `lib/harvest/config.ak`) requires the replacement
+  /// config datum to equal this field exactly. Without it, the word `Passed`
+  /// would authorise any config at all, and the governance vote would be
+  /// decorative once the executor held the transaction.
+  parameter_change: Option<ConfigDatum>,
 }
 
 /// The payload of a funding request, checked by the treasury validator.
@@ -166,10 +176,17 @@ pub type Funding {
 ///
 /// `onchain_design.md` §D settled that quorum is denominated against a
 /// governance-set `voting_supply`, never the minted 1,000,000,000. The
-/// parameter/config validator (phase 4) will govern updates to this datum and
-/// extend it with the remaining parameters; the governance validator reads
-/// only `voting_supply` today, from a reference input, so the denominator can
-/// never be a field of the proposal its proposer controls.
+/// governance validator reads only `voting_supply`, from a reference input, so
+/// the denominator can never be a field of the proposal its proposer controls.
+///
+/// Updates go through `validators/config.ak`, which requires a Passed
+/// `ParameterChange` proposal committing the new datum (via
+/// `ProposalDatum.parameter_change`), the proposal spent in the same
+/// transaction, and the treasury's committee M-of-N signatures. Nothing else
+/// may replace this datum. The field set is deliberately minimal: threshold
+/// overrides per proposal type were considered and **not** added, because the
+/// governance validator does not read them and an unread parameter is a
+/// misleading one — see `AGENTS.md` §2.5.
 pub type ConfigDatum {
   voting_supply: Int,
 }

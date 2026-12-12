@@ -334,18 +334,22 @@ The build order is:
 2. **The governance validator** — proposal lifecycle, Node Handler review, snapshot commitment, tally,
    quorum against `voting_supply`.
 3. **The treasury validator** — the proposal check, committee signatures, timelock, spend.
-4. **The config/parameter validator** — governance updates to thresholds and `voting_supply`.
+4. **The config/parameter validator** — governance updates to `voting_supply`. Per-type threshold overrides
+   were considered and **deferred**: until the governance validator reads them they would be unread
+   parameters, and this project has removed such parameters rather than porting them.
 5. Node software, P2P, storage, Chain Follower.
 
 Each is a separate script with its own tests. `harvest_dao/tests/` is empty and Aiken's `test` blocks are
 where the property tests in `dao_deployment_steps.md` §4 belong.
 
-**Implementation status, 2026-12-07:** steps **1–3 are written and tested** — the bridge lock rules and
-validator, the governance lifecycle rules and spend validator, and the treasury rules and spend validator
-(26 more tests; 95 passing in `aiken check`; `lock.lock.spend`, `governance.governance.spend` and
-`treasury.treasury.spend` all emitted by `aiken build`). Step 2's **creation path is not deployed**: proposals
-are created by minting the state NFT, and that policy is still unwritten, so the spend validator handles every
-transition *after* creation. Step 4 (config/parameter) is unwritten.
+**Implementation status, 2026-12-12:** steps **1–4 are written and tested** — the bridge lock rules and
+validator, the governance lifecycle rules and spend validator, the treasury rules and spend validator, and
+the parameter/config rules and spend validator (14 more tests; **115 passing** in `aiken check`;
+`lock.lock.spend`, `governance.governance.spend`, `treasury.treasury.spend` and `config.config.spend` all
+emitted by `aiken build`). Step 2's **creation path is not deployed**: proposals are created by minting the
+state NFT, and that policy is still unwritten, so the spend validator handles every transition *after*
+creation. The config NFT's mint policy is likewise unwritten; the config validator requires a single config
+continuation per update, but uniqueness between updates rests on that policy being one-shot.
 
 ## Also found, and separate from all of the above
 

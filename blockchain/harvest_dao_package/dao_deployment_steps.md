@@ -71,17 +71,23 @@ blocks the Aiken work any more.**
 ```bash
 cd blockchain/harvest-onchain
 
-# the validators live in validators/ — nothing there yet
 aiken build      # compiles; emits plutus.json (CIP-57 blueprint)
 aiken check      # runs the test blocks
 aiken fmt
 ```
 
-What exists so far:
+What exists so far (**115 tests, all passing** as of 2026-12-12):
 
-- `lib/harvest/types.ak` — the shared types (proposal, snapshot, tally, voting parameters).
+- `lib/harvest/types.ak` — the shared types (proposal, snapshot, tally, voting parameters, config datum).
 - `lib/harvest/voting.ak` — the voting rules from `voting_mechanism.py`: per-type default parameters,
-  quadratic/weighted/linear weighting, quorum, approval, tallying. **17 tests, all passing.**
+  quadratic/weighted/linear weighting, quorum, approval, tallying.
+- `lib/harvest/bridge.ak` + `validators/lock.ak` — the bridge lock's release rules and script.
+- `lib/harvest/governance.ak` + `validators/governance.ak` — the proposal lifecycle and its spend script.
+- `lib/harvest/treasury.ak` + `validators/treasury.ak` — treasury spend authorisation and its script.
+- `lib/harvest/config.ak` + `validators/config.ak` — parameter (`voting_supply`) updates and their script.
+
+**Still unwritten: the state-NFT minting policy (proposal creation) and the config-NFT mint policy.** The
+spend validators handle every transition after creation.
 
 **Two deliberate departures from the Python, both documented in the module.** There are no floats on-chain,
 so percentages are integers and approval is a cross-multiplication (`yes * 100 >= approval_percent *

@@ -84,6 +84,11 @@ failure of a document claiming otherwise.
 sidechain direction: **main-chain Plutus scripts** govern token movement, and a **Chain Follower** (currently
 built on Cardano DB Sync) observes main-chain events and communicates them to the sidechain.
 
+**Updated 2026-12-25 (`NETWORK-PLAN.md` D5):** HARVEST's follower will not use cardano-db-sync. Each Node
+Handler runs its own `cardano-node` and a lightweight follower process reads blocks from it, tracking the
+lock script address with a confirmation depth. Db-sync contradicts the 8 GB handler specification. The
+follower itself is M4 and is not built yet.
+
 So the Cardano → sidechain direction is not a Plutus problem at all:
 
 1. The user's lock transaction sits in a mainnet block.
@@ -116,13 +121,21 @@ as trustless. The honest one-line description is: *locked HRV is released when H
    file is unrecoverable. That is worth knowing before the first HRV is locked, and it is the strongest
    argument for adding E3's emergency path later.
 3. **It is a starting point that is cheap to keep and expensive to leave.** Fine while the value locked is
-   small and the treasury is unfunded; the migration to a committee is a datum change, not a rewrite —
+   small and the treasury is unfunded; the migration to a committee is a config change, not a rewrite —
    *provided* the validator is built as M-of-N from the start, which is why it is (below).
 
 **So the validator is built parameterised, with the attester set and threshold as data, and the current
 configuration is one key and a threshold of one.** Switching to a committee then means changing the datum,
 not rewriting the script. Hard-coding `N = 1` into the shape of the code would make a decision that now costs
 nothing cost a redeployment later.
+
+**Corrected 2026-12-25 (M0 of `NETWORK-PLAN.md`).** When this section was written the attester set and
+threshold were script *parameters* of `validators/lock.ak`, so rotating them meant a new lock script — the
+"datum change" sentence was not true of the code. They now live in a `BridgeConfigDatum` at the
+`bridge_config` script (`validators/bridge_config.ak`), read by the lock validator as a reference input and
+rotated by a transaction signed by the current threshold. The decision on who signs is unchanged: mainnet
+stays custodial, one key, threshold one. The testnet beta runs the three Node Handlers as attesters at
+threshold 2 (`NETWORK-PLAN.md` D3).
 
 ### The alternatives, kept for when this is revisited
 
@@ -277,3 +290,19 @@ does. A datum field would be a second source of truth for the same fact, and the
 
 Still to build: the attestation format, the Chain Follower's observation logic, and the sidechain
 credit/debit transactions. Nothing on the Cardano side is left except deployment.
+
+### Updated 2026-12-25 — M0 of `NETWORK-PLAN.md`
+
+- `validators/lock.ak` now takes `bridge_config_hash`, `config_policy`, `config_name`, `policy_id` as
+  parameters instead of `attesters` and `threshold`. The attester set and threshold come from the
+  `BridgeConfigDatum` in a reference input at the bridge-config script address carrying the config NFT.
+- `validators/bridge_config.ak` is the only path that changes it: the old threshold must sign, and the new
+  configuration must be sane — non-empty set, no duplicate keys, `0 < threshold ≤ |set|`.
+- The `Some(config_nft)` / duplicate-key checks now live in the rule (`bridge.config_is_sane`), not in the
+  deployer's care.
+- The lock and config validator bodies are extracted into `bridge.lock_spend_is_valid` and
+  `bridge.config_spend_is_valid`, so `aiken check` executes the wiring (datum decode, reference-input lookup,
+  own-input resolution, token read) against constructed transactions. The project is at **167 passing tests**
+  and five validators in `plutus.json`.
+- **Still not written:** the config NFT's one-shot mint policy. Until it exists, the uniqueness of the
+  bridge config rests on that policy being one-shot — the same limit the DAO config NFT has (`NFT-plan.md`).

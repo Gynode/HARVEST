@@ -64,7 +64,8 @@ Phases 1–6 as complete. **None of that reflects working software.** What actua
 
 | Path | What it is |
 |------|-----------|
-| `blockchain/harvest-onchain/` | **The Aiken project — the only on-chain code that will ever run on Cardano.** Created 2026-09-19. `lib/harvest/` holds `types.ak`, `voting.ak`, `bridge.ak`, `governance.ak`, `treasury.ak` and `config.ak` (115 tests); `validators/` holds `lock.ak`, `governance.ak`, `treasury.ak` and `config.ak`. The two NFT mint policies (proposal creation, config creation) are not written. `build/` is gitignored. |
+| `blockchain/harvest-onchain/` | **The Aiken project — the only on-chain code that will ever run on Cardano.** Created 2026-09-19. `lib/harvest/` holds `types.ak`, `voting.ak`, `bridge.ak`, `governance.ak`, `treasury.ak` and `config.ak` (**167 tests**, validator bodies executed by tests since 2026-12-25); `validators/` holds `lock.ak`, `bridge_config.ak`, `governance.ak`, `treasury.ak` and `config.ak`. The two NFT mint policies (proposal creation, config creation) are not written. `build/` is gitignored. The bridge attester set/threshold now live in a rotatable `BridgeConfigDatum` read by `lock.ak` via a reference input. |
+| `NETWORK-PLAN.md` | **Plan to make the sidechain runnable** (2026-12-25): five bad points from the stress-test report, decisions D1–D7 approved (Python node, account model, 2-of-3 attesters on testnet, Preview then Pre-Production, own cardano-node follower, no refund, DAO mint policies out of scope), milestones M0–M5. **M0 and M1 are done** (M1 spec awaiting user review). `blockchain/network_spec.md` is the protocol contract; `blockchain/harvest-node/` is the Python node skeleton with 50 passing tests (schedule/genesis/config only — no daemon yet). `blockchain/documentation/dev_environment.md` records the installed toolchain (cardano-node 11.2.4, cardano-cli 11.9.0.0). |
 | `blockchain/blockchain_code/` | Python prototypes: `core_components/`, `smart_contracts/`, `tools/` |
 | `blockchain/harvest_dao_package/` | The DAO package — contracts, React interface, deployment steps, treasury docs |
 | `blockchain/development_plan/` | Architecture, roadmap, Cardano sidechain research, `todo.md` |
@@ -201,8 +202,10 @@ The on-chain design is settled and Aiken is installed, so **nothing here blocks 
 5. ~~Fabricated treasury figures in `treasury_manager.py` and the DAO interface~~ — **DONE 2026-09-19.** The
    demo and all five React components now report the true, empty configuration, and the valuation
    double-count in `get_total_treasury_value_usd()` is fixed. `AGENTS.md` §3.3 item 5.
-6. **Still missing: `cardano-cli` and `pnpm`.** Not needed to write validators, but needed to deploy to a
-   testnet and to run the interface.
+6. ~~**Still missing: `cardano-cli` and `pnpm`.**~~ **cardano-node 11.2.4 and cardano-cli 11.9.0.0 installed
+   2026-12-25** (checksum-verified Windows builds, shims on user PATH — see
+   `blockchain/documentation/dev_environment.md`). `pnpm` is still missing; needed only for the interface.
+   The network build-out follows `NETWORK-PLAN.md` (M0 done; M1 next).
 7. **The push to `main`.** As of 2026-12-12 everything committed is pushed (`main` == `origin/main`). `main`
    runs the deploy workflow, so a push publishes — it still needs the user's go-ahead. The Pages setting that
    used to be outstanding is **done** (see above).

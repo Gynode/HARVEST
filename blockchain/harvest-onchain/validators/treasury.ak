@@ -38,25 +38,9 @@
 //// `AGENTS.md` and `onchain_design.md`, not something this script can repair.
 
 use aiken/crypto.{VerificationKeyHash}
-use aiken/interval.{Finite}
-use cardano/assets.{AssetName, PolicyId, quantity_of}
-use cardano/transaction.{
-  InlineDatum, OutputReference, Transaction, resolve_input,
-}
+use cardano/assets.{AssetName, PolicyId}
+use cardano/transaction.{OutputReference, Transaction}
 use harvest/treasury as tr
-use harvest/types
-
-/// The transaction's lower validity bound, as a millisecond timestamp.
-///
-/// An unbounded lower bound returns `None`, and the timelock then fails closed:
-/// a transaction that does not state when it may become valid cannot spend the
-/// treasury.
-fn finite_lower_bound(tx: Transaction) -> Option<Int> {
-  when tx.validity_range.lower_bound.bound_type is {
-    Finite(t) -> Some(t)
-    _ -> None
-  }
-}
 
 validator treasury(
   committee: List<VerificationKeyHash>,
@@ -72,42 +56,17 @@ validator treasury(
     own_ref: OutputReference,
     tx: Transaction,
   ) {
-    if proposal_ref == own_ref {
-      False
-    } else {
-      let spent = resolve_input(tx.inputs, own_ref)
-      let proposal_output = resolve_input(tx.inputs, proposal_ref)
-
-      if quantity_of(
-        proposal_output.value,
-        proposal_state_policy,
-        proposal_state_name,
-      ) == 1 {
-        expect InlineDatum(datum_data) = proposal_output.datum
-        expect proposal: types.ProposalDatum = datum_data
-
-        when finite_lower_bound(tx) is {
-          Some(lower_ms) ->
-            tr.spend_is_valid(
-              committee,
-              threshold,
-              tx.extra_signatories,
-              spent.address,
-              proposal_output.address,
-              proposal,
-              lower_ms,
-              tx.outputs,
-              hrv_policy,
-              hrv_name,
-              proposal_state_policy,
-              proposal_state_name,
-            )
-          None -> False
-        }
-      } else {
-        False
-      }
-    }
+    tr.treasury_spend_is_valid(
+      proposal_ref,
+      own_ref,
+      tx,
+      committee,
+      threshold,
+      hrv_policy,
+      hrv_name,
+      proposal_state_policy,
+      proposal_state_name,
+    )
   }
 
   else(_) {

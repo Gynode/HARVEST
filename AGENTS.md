@@ -125,17 +125,33 @@ Created 2026-09-19 with `aiken new`, once `onchain_design.md` had settled what t
 | `aiken.toml` | `gynode/harvest-onchain`, compiler `v1.1.23`, Plutus `v3`, depends on `aiken-lang/stdlib` `v3.1.0` |
 | `lib/harvest/types.ak` | Shared types: `ProposalType`, `ProposalStatus`, `VoteChoice`, `VotingType`, `VotingParameters`, `VotingPower`, `Snapshot`, `Tally`, `ProposalDatum`, `Funding`, `ConfigDatum`, `GovernanceAction` |
 | `lib/harvest/voting.ak` | The voting rules ported from `voting_mechanism.py`, with 23 tests — several of them degenerate-configuration cases, see below |
-| `lib/harvest/bridge.ak` | The bridge lock's release rules, with 10 tests. Design in `blockchain/bridge_design.md` |
+| `lib/harvest/bridge.ak` | The bridge lock's release rules, the bridge config rotation rules, and the extracted lock/config spend bodies, with 32 tests. Design in `blockchain/bridge_design.md` |
 | `lib/harvest/governance.ak` | **The proposal lifecycle rules** — review, start voting, vote, finalize, cancel, execute, creation — with 36 tests. Pure functions; the Python `proposal_manager.py` is the specification |
 | `lib/harvest/treasury.ak` | **Treasury spend rules** — proposal authorisation (Passed FundingRequest, exact payment, timelock), change confinement, M-of-N committee — with 26 tests |
 | `lib/harvest/config.ak` | **Parameter/config update rules** — a Passed `ParameterChange` proposal past its timelock, the replacement datum equal to the value the proposal committed, and the same committee M-of-N rule as the treasury — with 14 tests |
-| `validators/lock.ak` | **The bridge lock script** — a thin shell around `bridge.ak`'s rules. Parameterised by attester set, threshold and policy id |
+| `validators/lock.ak` | **The bridge lock script** — a thin shell around `bridge.ak`'s rules. Parameterised by `bridge_config_hash`, `config_policy`, `config_name` and `policy_id`; the attester set and threshold are read from the `BridgeConfigDatum` reference input (changed 2026-12-25) |
+| `validators/bridge_config.ak` | **The bridge-config script** — the only path that changes the attester set/threshold. Old threshold must sign; new config must be sane (non-empty, no duplicates, `0 < threshold ≤ |set|`) |
 | `validators/governance.ak` | **The governance spend script** — a thin shell around `governance.ak`, plus signatures and the validity interval. Threads the proposal UTxO by a state NFT pinned to its own address; reads `voting_supply` from a config reference input |
 | `validators/treasury.ak` | **The treasury spend script** — verifies the named proposal carries the governance state NFT, decodes it, and calls `treasury.ak`. The payout asset is HRV; `recipient` is a payment key hash |
 | `validators/config.ak` | **The parameter/config script** — the only path by which the config datum changes. Requires the named Passed `ParameterChange` proposal as a spent input (which also runs the governance `Execute` transition), exactly one config-NFT continuation at the same address, and committee signatures |
 
-`aiken check` runs **115 tests, all passing**. `aiken build` emits `plutus.json` containing
-`lock.lock.spend`, `governance.governance.spend`, `treasury.treasury.spend` and `config.config.spend`.
+`aiken check` runs **167 tests, all passing** (2026-12-25). `aiken build` emits `plutus.json` containing
+`lock.lock.spend`, `bridge_config.bridge_config.spend`, `governance.governance.spend`,
+`treasury.treasury.spend` and `config.config.spend`.
+
+**Validator bodies are executed, not just type-checked (2026-12-25, M0 of `NETWORK-PLAN.md`).** Every
+validator shell now delegates to a function in its `lib/harvest/` module —
+`bridge.lock_spend_is_valid`, `bridge.config_spend_is_valid`, `governance.governance_spend_is_valid`,
+`treasury.treasury_spend_is_valid`, `config.config_spend_is_valid` — and each is called by tests against a
+constructed `Transaction` fixture (datum decode, own-input resolution, NFT lookup, signatory checks,
+validity bounds, config reference-input read). The shells themselves are one call each. The governance
+body test also records the open gap explicitly (`gov_body_executes_without_any_treasury_input_known_gap`).
+
+**The attester set is data, not parameters (2026-12-25).** `validators/lock.ak` parameters are now
+`bridge_config_hash, config_policy, config_name, policy_id` and the set/threshold come from a
+`BridgeConfigDatum` reference input at the bridge-config script address carrying the config NFT.
+`bridge.config_is_sane` refuses empty sets, duplicate keys, `threshold <= 0` and `threshold > |set|`.
+The config NFT's one-shot mint policy is still unwritten — recorded limit, same as the DAO config NFT.
 
 **The governance validator's limits are written into its header, not glossed:** it does **not** accept
 creation transactions (the state-NFT mint policy is phase 4/3 and unwritten), it **trusts the snapshot map**
@@ -195,6 +211,12 @@ it (`VerificationKeyHash` is defined in `aiken/crypto`, not `cardano/transaction
 `dict.from_pairs` or `dict.from_ascending_pairs`. Both cost real time to find, because nothing is printed. If
 `aiken check` exits 1 silently, suspect the most recently added import or dict constructor, not a logic error.
 The fixtures use `dict.singleton` to avoid the second.
+
+**Two more silent-exit traps found 2026-12-25:** (1) a square-bracket typo in a type annotation — writing
+`List[Output]` instead of `List<Output>` — exits 1 with no diagnostic; (2) passing `Some(typed_value)` where
+an `Option<Data>` parameter is expected (e.g. `Some(lock_datum(...))`) exits 1 silently; tests use a
+`fn as_data(value: Data) -> Data { value }` helper to coerce first. Bisect by cutting the file at complete
+`test { ... }` / `fn { ... }` boundaries — a cut mid-block is itself a syntax error and misleads.
 
 **Deviation from the scaffold worth knowing:** `aiken new` also wrote
 `.github/workflows/continuous-integration.yml` inside the project. GitHub only runs workflows from the
@@ -456,8 +478,13 @@ The documents are now in line with the settled decisions (§3.1, §3.2). **The o
 Aiken can be written** — that was the gate. The starting points are:
 
 1. **Write the validators in Aiken.** Aiken was installed on 2026-09-19 (v1.1.23, via `aikup`), so this is
-   unblocked. `cardano-cli` and `pnpm` are still missing, and are needed only from §5 onward — deploying to a
-   testnet, and running the interface.
+   unblocked. `cardano-node` 11.2.4 and `cardano-cli` 11.9.0.0 were installed 2026-12-25 (see
+   `blockchain/documentation/dev_environment.md`); `pnpm` is still missing and is needed only for the DAO
+   interface. The network build-out plan is `NETWORK-PLAN.md` (decisions D1–D7 approved
+   2026-12-25; **M0 and M1 done**): M1 added `blockchain/network_spec.md` (protocol contract,
+   draft for user review) and `blockchain/harvest-node/` — a Python 3.13 skeleton (encoding,
+   genesis, schedule, config, CLI; **50 tests green**, run from that directory) with **no node
+   daemon yet**; M2–M5 remain.
 2. **Port the behaviour from the Python specification** rather than
    translating the Python. Per §3.2, port vote parameters from `voting_mechanism.py` and the lifecycle from
    `proposal_manager.py`, and do not reproduce `get_voting_power()`'s delegation bug.

@@ -4,16 +4,18 @@
 //// Design: `blockchain/bridge_design.md`. Rules and their tests: `lib/harvest/bridge.ak`.
 //// This file is only the on-chain shell around them.
 ////
-//// **This script is custodial.** It releases when `threshold` of `attesters`
-//// sign. Settled 2026-09-19 as a single key: the deployment should be applied
-//// with a one-element `attesters` list and `threshold` of 1. It is written as
-//// M-of-N so that raising it to a committee later is a new deployment
-//// parameter rather than a rewritten script.
+//// **This script is custodial.** It releases when the configured `threshold` of
+//// the configured `attesters` sign. The attester set and threshold are **not
+//// script parameters** (changed 2026-12-25, M0 of `NETWORK-PLAN.md`): they live
+//// in a `BridgeConfigDatum` at the bridge-config script
+//// (`validators/bridge_config.ak`), identified by a config NFT and read here as
+//// a **reference input**. Rotation is a transaction signed by the current
+//// threshold, not a new lock script.
 ////
 //// **There is no refund path.** A lock can only leave through an attested
-//// release. If the signing key is lost, the locked assets are unrecoverable —
-//// that is the accepted cost of the design, and it belongs in whatever
-//// documentation offers bridging to users.
+//// release. If the attester keys are lost below the threshold, the locked
+//// assets are unrecoverable — that is the accepted cost of the design, and it
+//// belongs in whatever documentation offers bridging to users.
 ////
 //// Two properties the rules enforce, worth stating here because they are what
 //// make the custody survivable:
@@ -22,38 +24,43 @@
 ////     transaction must pay the lock's recorded owner everything of `policy_id`
 ////     the lock held, so a release cannot redirect the assets.
 ////   - A lock holding none of `policy_id` cannot be released.
+////
+//// The whole body — decoding the lock datum and the config datum, resolving the
+//// spent UTxO, reading the locked tokens — is in `bridge.lock_spend_is_valid`,
+//// so it is executed by `aiken check`, not merely type-checked here.
 
-use aiken/crypto.{VerificationKeyHash}
-use cardano/assets.{PolicyId, tokens}
-use cardano/transaction.{OutputReference, Transaction, resolve_input}
-use harvest/bridge.{LockDatum}
+use aiken/crypto.{ScriptHash}
+use cardano/assets.{AssetName, PolicyId}
+use cardano/transaction.{OutputReference, Transaction}
+use harvest/bridge as br
 
 validator lock(
-  attesters: List<VerificationKeyHash>,
-  threshold: Int,
+  bridge_config_hash: ScriptHash,
+  config_policy: PolicyId,
+  config_name: AssetName,
   policy_id: PolicyId,
 ) {
   spend(
-    datum: Option<LockDatum>,
+    datum: Option<Data>,
     _redeemer: Data,
     own_ref: OutputReference,
     tx: Transaction,
   ) {
-    // A lock with no datum is not a lock this script will release.
-    expect Some(lock_datum) = datum
+    let config_input = br.find_bridge_config(
+      tx.reference_inputs,
+      bridge_config_hash,
+      config_policy,
+      config_name,
+    )
 
-    // The value actually sitting in the UTxO being spent — not a number the
-    // datum claims, so a malformed lock cannot overstate what it holds.
-    let spent = resolve_input(tx.inputs, own_ref)
-
-    bridge.release_is_valid(
-      tx.extra_signatories,
-      attesters,
-      threshold,
+    br.lock_spend_is_valid(
+      datum,
+      config_input,
+      tx.inputs,
       tx.outputs,
-      lock_datum.owner,
+      tx.extra_signatories,
+      own_ref,
       policy_id,
-      tokens(spent.value, policy_id),
     )
   }
 

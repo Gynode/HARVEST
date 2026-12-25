@@ -41,56 +41,11 @@
 //// datum containing a `Dict` (the proposal snapshot) fails `aiken build` the
 //// same silent way.
 
-use aiken/collection/list
 use aiken/crypto.{VerificationKeyHash}
-use aiken/interval.{Finite}
-use cardano/assets.{AssetName, PolicyId, quantity_of}
-use cardano/transaction.{
-  InlineDatum, OutputReference, Transaction, resolve_input,
-}
+use cardano/assets.{AssetName, PolicyId}
+use cardano/transaction.{OutputReference, Transaction}
 use harvest/governance as gov
 use harvest/types
-
-/// Read the lower validity bound as a millisecond timestamp.
-///
-/// An unbounded lower bound returns `None` and every time-dependent transition
-/// then fails. That is fail-closed: a transaction built without `invalid_before`
-/// cannot start, vote, finalize, cancel or execute, so the builder cannot leave
-/// the window ambiguous.
-fn finite_lower_bound(tx: Transaction) -> Option<Int> {
-  when tx.validity_range.lower_bound.bound_type is {
-    Finite(t) -> Some(t)
-    _ -> None
-  }
-}
-
-fn finite_upper_bound(tx: Transaction) -> Option<Int> {
-  when tx.validity_range.upper_bound.bound_type is {
-    Finite(t) -> Some(t)
-    _ -> None
-  }
-}
-
-/// `voting_supply` from the governance config reference input.
-///
-/// The config UTxO is identified by its own NFT so it can be updated without
-/// redeploying this validator. A missing or malformed config asserts, which is
-/// the fail-closed direction: without a denominator there is no quorum.
-fn config_voting_supply(
-  tx: Transaction,
-  config_policy: PolicyId,
-  config_name: AssetName,
-) -> Int {
-  expect Some(config_input) = list.find(
-    tx.reference_inputs,
-    fn(input) {
-      quantity_of(input.output.value, config_policy, config_name) == 1
-    },
-  )
-  expect InlineDatum(datum_data) = config_input.output.datum
-  expect config: types.ConfigDatum = datum_data
-  config.voting_supply
-}
 
 validator governance(
   node_handlers: List<VerificationKeyHash>,
@@ -107,87 +62,19 @@ validator governance(
     own_ref: OutputReference,
     tx: Transaction,
   ) {
-    expect Some(raw_datum) = datum
-    expect old: types.ProposalDatum = raw_datum
-
-    // The continuation must be at the address being spent from, not merely
-    // carrying the state NFT. Without the address pin, an executor could send
-    // the NFT to an address they control and from then on present a hand-crafted
-    // `ProposalDatum` as a genuine proposal; the treasury validator (which
-    // identifies genuine proposals by this NFT) would believe it. Comparing to
-    // the spent output's own address pins the continuation without the script
-    // needing to know its own hash.
-    let spent = resolve_input(tx.inputs, own_ref)
-
-    // Identify the continuation by the state NFT **and** the script address,
-    // and decode its datum.
-    expect Some(continuing) = list.find(
-      tx.outputs,
-      fn(output) {
-        quantity_of(output.value, state_nft_policy, state_nft_name) == 1 && output.address == spent.address
-      },
-    )
-    expect InlineDatum(new_datum) = continuing.datum
-    expect new: types.ProposalDatum = new_datum
-
-    gov.configuration_is_sane(
+    gov.governance_spend_is_valid(
+      datum,
+      redeemer,
+      own_ref,
+      tx,
       node_handlers,
       review_threshold,
       execution_delay_ms,
-    ) && when redeemer is {
-      types.Review { reviewer, approve } ->
-        list.has(tx.extra_signatories, reviewer) && gov.review_is_valid(
-          old,
-          new,
-          reviewer,
-          approve,
-          node_handlers,
-          review_threshold,
-        )
-      types.StartVoting ->
-        when finite_lower_bound(tx) is {
-          Some(now_ms) ->
-            gov.start_voting_is_valid(
-              old,
-              new,
-              node_handlers,
-              review_threshold,
-              now_ms,
-            )
-          None -> False
-        }
-      types.Vote { voter, choice } ->
-        list.has(tx.extra_signatories, voter) && when
-          (finite_lower_bound(tx), finite_upper_bound(tx))
-        is {
-          (Some(lower_ms), Some(upper_ms)) ->
-            gov.vote_is_valid(old, new, voter, choice, lower_ms, upper_ms)
-          _ -> False
-        }
-      types.Finalize ->
-        when finite_lower_bound(tx) is {
-          Some(lower_ms) ->
-            gov.finalize_is_valid(
-              old,
-              new,
-              config_voting_supply(tx, config_policy, config_name),
-              lower_ms,
-              execution_delay_ms,
-            )
-          None -> False
-        }
-      types.Cancel ->
-        when finite_lower_bound(tx) is {
-          Some(lower_ms) ->
-            gov.cancel_is_valid(old, new, tx.extra_signatories, lower_ms)
-          None -> False
-        }
-      types.Execute ->
-        when finite_lower_bound(tx) is {
-          Some(lower_ms) -> gov.execute_is_valid(old, new, lower_ms)
-          None -> False
-        }
-    }
+      state_nft_policy,
+      state_nft_name,
+      config_policy,
+      config_name,
+    )
   }
 
   else(_) {

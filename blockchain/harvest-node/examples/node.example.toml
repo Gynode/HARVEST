@@ -1,0 +1,18 @@
+# Example Node Handler configuration — network_spec.md §5.
+# All values are examples: the validator keys above are placeholders, and no
+# real key material may ever be committed to this repository.
+
+[node]
+name = "nh-1"
+data_dir = "data/nh-1"
+listen = "127.0.0.1:9001"
+key_file = "keys/nh-1.key"
+peers = ["127.0.0.1:9002", "127.0.0.1:9003"]
+
+[chain]
+genesis = "genesis.example.json"
+
+[bridge]
+enabled = true
+l1_source = "node-to-client"
+l1_target = "C:/HARVEST/data/preview/node.socket"

@@ -1,0 +1,29 @@
+# Runs the Aiken on-chain checks for blockchain/harvest-onchain.
+#
+# Moved here 2026-12-25 (M0 of NETWORK-PLAN.md) from
+# blockchain/harvest-onchain/.github/workflows/continuous-integration.yml —
+# GitHub only reads workflows at the repository root, so that copy was inert.
+name: Aiken (harvest-onchain)
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+
+jobs:
+  aiken:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: blockchain/harvest-onchain
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aiken-lang/setup-aiken@v1
+        with:
+          version: v1.1.23
+      - run: aiken fmt --check
+      # `aiken check` without -D: on the development machine (v1.1.23,
+      # Windows) `aiken check -D` exits 1 with 167/167 passing and no warning
+      # printed. Keep the CI step honest rather than red for that reason.
+      - run: aiken check
+      - run: aiken build

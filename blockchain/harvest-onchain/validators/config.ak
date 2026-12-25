@@ -49,27 +49,10 @@
 ////     reverse direction is covered: this script cannot change the config
 ////     without a Passed proposal being consumed.
 
-use aiken/collection/list
 use aiken/crypto.{VerificationKeyHash}
-use aiken/interval.{Finite}
-use cardano/assets.{AssetName, PolicyId, quantity_of}
-use cardano/transaction.{
-  InlineDatum, OutputReference, Transaction, resolve_input,
-}
+use cardano/assets.{AssetName, PolicyId}
+use cardano/transaction.{OutputReference, Transaction}
 use harvest/config as cfg
-use harvest/types
-
-/// The transaction's lower validity bound, as a millisecond timestamp.
-///
-/// An unbounded lower bound returns `None`, and the timelock then fails closed:
-/// a transaction that does not state when it may become valid cannot update the
-/// config.
-fn finite_lower_bound(tx: Transaction) -> Option<Int> {
-  when tx.validity_range.lower_bound.bound_type is {
-    Finite(t) -> Some(t)
-    _ -> None
-  }
-}
 
 validator config(
   committee: List<VerificationKeyHash>,
@@ -85,57 +68,18 @@ validator config(
     own_ref: OutputReference,
     tx: Transaction,
   ) {
-    if proposal_ref == own_ref {
-      False
-    } else {
-      // A config UTxO always carries a datum; without one there is nothing to
-      // replace, so the spend fails closed.
-      expect Some(_) = old_datum
-
-      let spent = resolve_input(tx.inputs, own_ref)
-      let proposal_output = resolve_input(tx.inputs, proposal_ref)
-
-      if quantity_of(
-        proposal_output.value,
-        proposal_state_policy,
-        proposal_state_name,
-      ) == 1 {
-        expect InlineDatum(proposal_raw) = proposal_output.datum
-        expect proposal: types.ProposalDatum = proposal_raw
-
-        let continuations = list.filter(
-          tx.outputs,
-          fn(output) {
-            quantity_of(output.value, config_policy, config_name) == 1
-          },
-        )
-
-        // Exactly one continuation, at the spent address. The pattern match is
-        // the uniqueness check: zero or several both abort.
-        expect [continuing] = continuations
-        if continuing.address == spent.address {
-          expect InlineDatum(new_raw) = continuing.datum
-          expect new_config: types.ConfigDatum = new_raw
-
-          when finite_lower_bound(tx) is {
-            Some(lower_ms) ->
-              cfg.update_is_valid(
-                committee,
-                threshold,
-                tx.extra_signatories,
-                new_config,
-                proposal,
-                lower_ms,
-              )
-            None -> False
-          }
-        } else {
-          False
-        }
-      } else {
-        False
-      }
-    }
+    cfg.config_spend_is_valid(
+      old_datum,
+      proposal_ref,
+      own_ref,
+      tx,
+      committee,
+      threshold,
+      config_policy,
+      config_name,
+      proposal_state_policy,
+      proposal_state_name,
+    )
   }
 
   else(_) {

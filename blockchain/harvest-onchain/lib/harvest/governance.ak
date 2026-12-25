@@ -42,7 +42,13 @@
 
 use aiken/collection/dict
 use aiken/collection/list
-use aiken/crypto.{VerificationKeyHash}
+use aiken/crypto.{ScriptHash, VerificationKeyHash}
+use aiken/interval.{Finite, Interval, after, before, between, everything}
+use cardano/address.{Address, from_script, from_verification_key}
+use cardano/assets.{AssetName, PolicyId, Value, from_asset, quantity_of, zero}
+use cardano/transaction.{
+  Datum, InlineDatum, Input, Output, OutputReference, Transaction, find_input,
+}
 use harvest/types
 use harvest/voting
 
@@ -461,6 +467,159 @@ pub fn execute_is_valid(
     old,
     new,
   ) && same_voters(old, new) && same_times(old, new) && new.status == types.Executed
+}
+
+// ---------------------------------------------------------------------------
+// The spend validator's whole body, extracted so `aiken check` runs it
+// ---------------------------------------------------------------------------
+//
+// Added 2026-12-25 (M0 of `NETWORK-PLAN.md`). `validators/governance.ak` used
+// to hold these lines inline and they were only type-checked. They live here
+// now, and the tests below execute them against a constructed `Transaction` —
+// datum decode, the state-NFT continuation lookup, the address pin, the
+// signatory checks, the validity bounds and the config reference-input read.
+
+fn finite_lower_bound(tx: Transaction) -> Option<Int> {
+  when tx.validity_range.lower_bound.bound_type is {
+    Finite(t) -> Some(t)
+    _ -> None
+  }
+}
+
+fn finite_upper_bound(tx: Transaction) -> Option<Int> {
+  when tx.validity_range.upper_bound.bound_type is {
+    Finite(t) -> Some(t)
+    _ -> None
+  }
+}
+
+/// `voting_supply` from the governance config reference input, or `None` when
+/// it is missing or does not decode. The validator used to abort on both; the
+/// result is the same failed transaction, and `None` is testable.
+fn config_voting_supply(
+  tx: Transaction,
+  config_policy: PolicyId,
+  config_name: AssetName,
+) -> Option<Int> {
+  when
+    list.find(
+      tx.reference_inputs,
+      fn(input) {
+        quantity_of(input.output.value, config_policy, config_name) == 1
+      },
+    )
+  is {
+    Some(config_input) ->
+      when config_input.output.datum is {
+        InlineDatum(datum_data) -> {
+          expect config: types.ConfigDatum = datum_data
+          Some(config.voting_supply)
+        }
+        _ -> None
+      }
+    None -> None
+  }
+}
+
+pub fn governance_spend_is_valid(
+  datum: Option<Data>,
+  redeemer: types.GovernanceAction,
+  own_ref: OutputReference,
+  tx: Transaction,
+  node_handlers: List<VerificationKeyHash>,
+  review_threshold: Int,
+  execution_delay_ms: Int,
+  state_nft_policy: PolicyId,
+  state_nft_name: AssetName,
+  config_policy: PolicyId,
+  config_name: AssetName,
+) -> Bool {
+  when (datum, find_input(tx.inputs, own_ref)) is {
+    (Some(raw_datum), Some(spent_input)) -> {
+      expect old: types.ProposalDatum = raw_datum
+      when
+        list.find(
+          tx.outputs,
+          fn(output) {
+            quantity_of(output.value, state_nft_policy, state_nft_name) == 1 && output.address == spent_input.output.address
+          },
+        )
+      is {
+        Some(continuing) ->
+          when continuing.datum is {
+            InlineDatum(new_datum) -> {
+              expect new: types.ProposalDatum = new_datum
+              configuration_is_sane(
+                node_handlers,
+                review_threshold,
+                execution_delay_ms,
+              ) && when redeemer is {
+                types.Review { reviewer, approve } ->
+                  list.has(tx.extra_signatories, reviewer) && review_is_valid(
+                    old,
+                    new,
+                    reviewer,
+                    approve,
+                    node_handlers,
+                    review_threshold,
+                  )
+                types.StartVoting ->
+                  when finite_lower_bound(tx) is {
+                    Some(now_ms) ->
+                      start_voting_is_valid(
+                        old,
+                        new,
+                        node_handlers,
+                        review_threshold,
+                        now_ms,
+                      )
+                    None -> False
+                  }
+                types.Vote { voter, choice } ->
+                  list.has(tx.extra_signatories, voter) && when
+                    (finite_lower_bound(tx), finite_upper_bound(tx))
+                  is {
+                    (Some(lower_ms), Some(upper_ms)) ->
+                      vote_is_valid(old, new, voter, choice, lower_ms, upper_ms)
+                    _ -> False
+                  }
+                types.Finalize ->
+                  when
+                    (
+                      finite_lower_bound(tx),
+                      config_voting_supply(tx, config_policy, config_name),
+                    )
+                  is {
+                    (Some(lower_ms), Some(supply)) ->
+                      finalize_is_valid(
+                        old,
+                        new,
+                        supply,
+                        lower_ms,
+                        execution_delay_ms,
+                      )
+                    _ -> False
+                  }
+                types.Cancel ->
+                  when finite_lower_bound(tx) is {
+                    Some(lower_ms) ->
+                      cancel_is_valid(old, new, tx.extra_signatories, lower_ms)
+                    None -> False
+                  }
+                types.Execute ->
+                  when finite_lower_bound(tx) is {
+                    Some(lower_ms) -> execute_is_valid(old, new, lower_ms)
+                    None -> False
+                  }
+              }
+            }
+            _ -> False
+          }
+        None -> False
+      }
+    }
+    _ -> False
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -1152,7 +1311,11 @@ test an_unpassed_proposal_cannot_be_executed() {
 }
 
 test executing_a_parameter_change_preserves_the_committed_value() {
-  execute_is_valid(passed_parameter_change(), executed_parameter_change(), 2_100)
+  execute_is_valid(
+    passed_parameter_change(),
+    executed_parameter_change(),
+    2_100,
+  )
 }
 
 test execution_cannot_swap_the_committed_value() {
@@ -1177,4 +1340,290 @@ test a_degenerate_review_configuration_fails_closed() {
     2,
     0,
   ) == False && configuration_is_sane(handlers(), 2, 100)
+}
+
+// --- The extracted spend body ----------------------------------------------
+// Added 2026-12-25 (M0). These run the lines `validators/governance.ak` used
+// to hold inline, against a constructed Transaction.
+
+const gov_script: ScriptHash =
+  #"90909090909090909090909090909090909090909090909090909090"
+
+const other_script: ScriptHash =
+  #"91919191919191919191919191919191919191919191919191919191"
+
+const state_policy_name: PolicyId =
+  #"70707070707070707070707070707070707070707070707070707070"
+
+const state_nft_name: AssetName = #"50524f50"
+
+const gov_cfg_policy: PolicyId =
+  #"60606060606060606060606060606060606060606060606060606060"
+
+const gov_cfg_name: AssetName = #"636667"
+
+const gov_own_ref: OutputReference =
+  OutputReference {
+    transaction_id: #"0101010101010101010101010101010101010101010101010101010101010101",
+    output_index: 0,
+  }
+
+const unrelated_ref: OutputReference =
+  OutputReference {
+    transaction_id: #"0202020202020202020202020202020202020202020202020202020202020202",
+    output_index: 0,
+  }
+
+fn gov_as_data(value: Data) -> Data {
+  value
+}
+
+fn gov_output(
+  address: Address,
+  p: types.ProposalDatum,
+  with_nft: Bool,
+) -> Output {
+  Output {
+    address,
+    value: if with_nft {
+      from_asset(state_policy_name, state_nft_name, 1)
+    } else {
+      zero
+    },
+    datum: InlineDatum(p),
+    reference_script: None,
+  }
+}
+
+fn gov_input(
+  ref: OutputReference,
+  address: Address,
+  p: types.ProposalDatum,
+) -> Input {
+  Input { output_reference: ref, output: gov_output(address, p, True) }
+}
+
+fn gov_cfg_datum(supply: Int) -> types.ConfigDatum {
+  types.ConfigDatum { voting_supply: supply }
+}
+
+fn gov_config_input(supply: Int) -> Input {
+  Input {
+    output_reference: unrelated_ref,
+    output: Output {
+      address: from_script(other_script),
+      value: from_asset(gov_cfg_policy, gov_cfg_name, 1),
+      datum: InlineDatum(gov_cfg_datum(supply)),
+      reference_script: None,
+    },
+  }
+}
+
+fn gov_tx(
+  inputs: List<Input>,
+  reference_inputs: List<Input>,
+  outputs: List<Output>,
+  signatories: List<VerificationKeyHash>,
+  validity: Interval,
+) -> Transaction {
+  Transaction {
+    inputs,
+    reference_inputs,
+    outputs,
+    fee: 0,
+    mint: zero,
+    certificates: [],
+    withdrawals: [],
+    validity_range: validity,
+    extra_signatories: signatories,
+    redeemers: [],
+    datums: dict.empty,
+    id: #"0101010101010101010101010101010101010101010101010101010101010101",
+    votes: [],
+    proposal_procedures: [],
+    current_treasury_amount: None,
+    treasury_donation: None,
+  }
+}
+
+fn gov_body(
+  old: types.ProposalDatum,
+  new: types.ProposalDatum,
+  redeemer: types.GovernanceAction,
+  tx: Transaction,
+) -> Bool {
+  governance_spend_is_valid(
+    Some(gov_as_data(old)),
+    redeemer,
+    gov_own_ref,
+    tx,
+    handlers(),
+    2,
+    100,
+    state_policy_name,
+    state_nft_name,
+    gov_cfg_policy,
+    gov_cfg_name,
+  )
+}
+
+fn review_tx(signatories: List<VerificationKeyHash>) -> Transaction {
+  gov_tx(
+    [gov_input(gov_own_ref, from_script(gov_script), base())],
+    [],
+    [gov_output(from_script(gov_script), reviewing(), True)],
+    signatories,
+    everything,
+  )
+}
+
+test gov_body_accepts_a_signed_review() {
+  gov_body(
+    base(),
+    reviewing(),
+    types.Review { reviewer: handler_a, approve: True },
+    review_tx([handler_a]),
+  )
+}
+
+test gov_body_refuses_a_review_without_the_signature() {
+  gov_body(
+    base(),
+    reviewing(),
+    types.Review { reviewer: handler_a, approve: True },
+    review_tx([]),
+  ) == False
+}
+
+test gov_body_refuses_a_continuation_carried_off_the_script_address() {
+  let tx = gov_tx(
+    [gov_input(gov_own_ref, from_script(gov_script), base())],
+    [],
+    [gov_output(from_script(other_script), reviewing(), True)],
+    [handler_a],
+    everything,
+  )
+  gov_body(
+    base(),
+    reviewing(),
+    types.Review { reviewer: handler_a, approve: True },
+    tx,
+  ) == False
+}
+
+test gov_body_refuses_a_continuation_without_the_state_nft() {
+  let tx = gov_tx(
+    [gov_input(gov_own_ref, from_script(gov_script), base())],
+    [],
+    [gov_output(from_script(gov_script), reviewing(), False)],
+    [handler_a],
+    everything,
+  )
+  gov_body(
+    base(),
+    reviewing(),
+    types.Review { reviewer: handler_a, approve: True },
+    tx,
+  ) == False
+}
+
+test gov_body_refuses_when_the_own_input_is_not_in_the_transaction() {
+  let tx = gov_tx(
+    [gov_input(unrelated_ref, from_script(gov_script), base())],
+    [],
+    [gov_output(from_script(gov_script), reviewing(), True)],
+    [handler_a],
+    everything,
+  )
+  gov_body(
+    base(),
+    reviewing(),
+    types.Review { reviewer: handler_a, approve: True },
+    tx,
+  ) == False
+}
+
+test gov_body_starts_voting_from_the_lower_validity_bound() {
+  let tx = gov_tx(
+    [gov_input(gov_own_ref, from_script(gov_script), reviewed())],
+    [],
+    [gov_output(from_script(gov_script), started_from_reviewed(), True)],
+    [],
+    after(10),
+  )
+  gov_body(reviewed(), started_from_reviewed(), types.StartVoting, tx)
+}
+
+test gov_body_reads_the_voting_supply_from_the_config_reference_input() {
+  let tx = gov_tx(
+    [gov_input(gov_own_ref, from_script(gov_script), closed())],
+    [gov_config_input(1_000)],
+    [gov_output(from_script(gov_script), passed(), True)],
+    [],
+    after(2_001),
+  )
+  gov_body(closed(), passed(), types.Finalize, tx)
+}
+
+test gov_body_refuses_to_finalize_without_a_config_reference_input() {
+  let tx = gov_tx(
+    [gov_input(gov_own_ref, from_script(gov_script), closed())],
+    [],
+    [gov_output(from_script(gov_script), passed(), True)],
+    [],
+    after(2_001),
+  )
+  gov_body(closed(), passed(), types.Finalize, tx) == False
+}
+
+test gov_body_refuses_an_unbounded_lower_validity_bound() {
+  // `before(2_001)` has no finite lower bound; every time-dependent transition
+  // must fail closed rather than assume the earliest possible time.
+  let tx = gov_tx(
+    [gov_input(gov_own_ref, from_script(gov_script), closed())],
+    [gov_config_input(1_000)],
+    [gov_output(from_script(gov_script), passed(), True)],
+    [],
+    before(2_001),
+  )
+  gov_body(closed(), passed(), types.Finalize, tx) == False
+}
+
+test gov_body_refuses_to_finalize_before_the_window_closes() {
+  let tx = gov_tx(
+    [gov_input(gov_own_ref, from_script(gov_script), closed())],
+    [gov_config_input(1_000)],
+    [gov_output(from_script(gov_script), passed(), True)],
+    [],
+    between(0, 2_000),
+  )
+  // Bounded, but the lower bound (0) is not after the window's end (2_000),
+  // so the failure is the rule's, not the bound's.
+  gov_body(closed(), passed(), types.Finalize, tx) == False
+}
+
+test gov_body_executes_a_passed_proposal_after_its_timelock() {
+  let tx = gov_tx(
+    [gov_input(gov_own_ref, from_script(gov_script), passed())],
+    [],
+    [gov_output(from_script(gov_script), executed_from_passed(), True)],
+    [],
+    after(2_100),
+  )
+  gov_body(passed(), executed_from_passed(), types.Execute, tx)
+}
+
+test gov_body_executes_without_any_treasury_input_known_gap() {
+  // Documents the open governance gap recorded in AGENTS.md §2.5: `Execute`
+  // is not bound to a treasury spend. The transaction below contains no
+  // treasury input at all and still executes. When the gap is closed, this
+  // test must be changed to assert the refusal.
+  let tx = gov_tx(
+    [gov_input(gov_own_ref, from_script(gov_script), passed())],
+    [],
+    [gov_output(from_script(gov_script), executed_from_passed(), True)],
+    [],
+    after(2_100),
+  )
+  gov_body(passed(), executed_from_passed(), types.Execute, tx)
 }

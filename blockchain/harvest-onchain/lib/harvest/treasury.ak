@@ -56,11 +56,17 @@
 use aiken/collection/dict
 use aiken/collection/list
 use aiken/crypto.{VerificationKeyHash}
+use aiken/interval.{Finite, Interval, after, before, between, everything}
 use cardano/address.{
   Address, VerificationKey, from_script, from_verification_key,
 }
-use cardano/assets.{AssetName, PolicyId, from_asset, from_lovelace, quantity_of}
-use cardano/transaction.{NoDatum, Output}
+use cardano/assets.{
+  AssetName, PolicyId, Value, from_asset, from_lovelace, quantity_of, zero,
+}
+use cardano/transaction.{
+  Datum, InlineDatum, Input, NoDatum, Output, OutputReference, Transaction,
+  find_input,
+}
 use harvest/types
 
 // ---------------------------------------------------------------------------
@@ -238,6 +244,75 @@ pub fn spend_is_valid(
     state_policy,
     state_name,
   )
+}
+
+// ---------------------------------------------------------------------------
+// The spend validator's whole body, extracted so `aiken check` runs it
+// ---------------------------------------------------------------------------
+//
+// Added 2026-12-25 (M0 of `NETWORK-PLAN.md`). `validators/treasury.ak` used to
+// hold these lines inline and they were only type-checked.
+
+fn finite_lower_bound(tx: Transaction) -> Option<Int> {
+  when tx.validity_range.lower_bound.bound_type is {
+    Finite(t) -> Some(t)
+    _ -> None
+  }
+}
+
+pub fn treasury_spend_is_valid(
+  proposal_ref: OutputReference,
+  own_ref: OutputReference,
+  tx: Transaction,
+  committee: List<VerificationKeyHash>,
+  threshold: Int,
+  hrv_policy: PolicyId,
+  hrv_name: AssetName,
+  proposal_state_policy: PolicyId,
+  proposal_state_name: AssetName,
+) -> Bool {
+  if proposal_ref == own_ref {
+    False
+  } else {
+    when
+      (find_input(tx.inputs, own_ref), find_input(tx.inputs, proposal_ref))
+    is {
+      (Some(spent_input), Some(proposal_input)) ->
+        if quantity_of(
+          proposal_input.output.value,
+          proposal_state_policy,
+          proposal_state_name,
+        ) == 1 {
+          when proposal_input.output.datum is {
+            InlineDatum(datum_data) -> {
+              expect proposal: types.ProposalDatum = datum_data
+              when finite_lower_bound(tx) is {
+                Some(lower_ms) ->
+                  spend_is_valid(
+                    committee,
+                    threshold,
+                    tx.extra_signatories,
+                    spent_input.output.address,
+                    proposal_input.output.address,
+                    proposal,
+                    lower_ms,
+                    tx.outputs,
+                    hrv_policy,
+                    hrv_name,
+                    proposal_state_policy,
+                    proposal_state_name,
+                  )
+                None -> False
+              }
+            }
+            _ -> False
+          }
+        } else {
+          False
+        }
+      _ -> False
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -609,5 +684,201 @@ test a_zero_amount_proposal_cannot_authorise_a_spend() {
     hrv_name,
     state_policy,
     state_name,
+  ) == False
+}
+
+// --- The extracted spend body ----------------------------------------------
+// Added 2026-12-25 (M0). These run the lines `validators/treasury.ak` used to
+// hold inline, against a constructed Transaction.
+
+const tr_own_ref: OutputReference =
+  OutputReference {
+    transaction_id: #"0101010101010101010101010101010101010101010101010101010101010101",
+    output_index: 0,
+  }
+
+const tr_proposal_ref: OutputReference =
+  OutputReference {
+    transaction_id: #"0202020202020202020202020202020202020202020202020202020202020202",
+    output_index: 0,
+  }
+
+fn tr_as_data(value: Data) -> Data {
+  value
+}
+
+fn tr_input(
+  ref: OutputReference,
+  address: Address,
+  value: Value,
+  datum: Datum,
+) -> Input {
+  Input {
+    output_reference: ref,
+    output: Output { address, value, datum, reference_script: None },
+  }
+}
+
+fn tr_tx(
+  inputs: List<Input>,
+  outputs: List<Output>,
+  signatories: List<VerificationKeyHash>,
+  validity: Interval,
+) -> Transaction {
+  Transaction {
+    inputs,
+    reference_inputs: [],
+    outputs,
+    fee: 0,
+    mint: zero,
+    certificates: [],
+    withdrawals: [],
+    validity_range: validity,
+    extra_signatories: signatories,
+    redeemers: [],
+    datums: dict.empty,
+    id: #"0101010101010101010101010101010101010101010101010101010101010101",
+    votes: [],
+    proposal_procedures: [],
+    current_treasury_amount: None,
+    treasury_donation: None,
+  }
+}
+
+fn tr_spent_utxo() -> Input {
+  tr_input(tr_own_ref, treasury_address(), from_lovelace(5_000_000), NoDatum)
+}
+
+fn tr_proposal_input(p: types.ProposalDatum, with_nft: Bool) -> Input {
+  tr_input(
+    tr_proposal_ref,
+    proposal_address(),
+    if with_nft {
+      from_asset(state_policy, state_name, 1)
+    } else {
+      zero
+    },
+    InlineDatum(p),
+  )
+}
+
+fn tr_body(tx: Transaction) -> Bool {
+  treasury_spend_is_valid(
+    tr_proposal_ref,
+    tr_own_ref,
+    tx,
+    committee(),
+    2,
+    hrv_policy,
+    hrv_name,
+    state_policy,
+    state_name,
+  )
+}
+
+test tr_body_pays_an_approved_proposal_with_the_committee() {
+  tr_body(
+    tr_tx(
+      [tr_spent_utxo(), tr_proposal_input(approved(), True)],
+      [payment(1_000), change()],
+      [member_a, member_b],
+      after(2_100),
+    ),
+  )
+}
+
+test tr_body_refuses_without_enough_committee_signatures() {
+  tr_body(
+    tr_tx(
+      [tr_spent_utxo(), tr_proposal_input(approved(), True)],
+      [payment(1_000), change()],
+      [member_a],
+      after(2_100),
+    ),
+  ) == False
+}
+
+test tr_body_refuses_a_proposal_input_without_the_state_nft() {
+  tr_body(
+    tr_tx(
+      [tr_spent_utxo(), tr_proposal_input(approved(), False)],
+      [payment(1_000), change()],
+      [member_a, member_b],
+      after(2_100),
+    ),
+  ) == False
+}
+
+test tr_body_refuses_when_the_proposal_is_not_an_input() {
+  tr_body(
+    tr_tx(
+      [tr_spent_utxo()],
+      [payment(1_000), change()],
+      [member_a, member_b],
+      after(2_100),
+    ),
+  ) == False
+}
+
+test tr_body_refuses_when_the_own_input_is_missing() {
+  tr_body(
+    tr_tx(
+      [tr_proposal_input(approved(), True)],
+      [payment(1_000), change()],
+      [member_a, member_b],
+      after(2_100),
+    ),
+  ) == False
+}
+
+test tr_body_refuses_when_proposal_ref_equals_own_ref() {
+  treasury_spend_is_valid(
+    tr_own_ref,
+    tr_own_ref,
+    tr_tx(
+      [tr_spent_utxo(), tr_proposal_input(approved(), True)],
+      [payment(1_000), change()],
+      [member_a, member_b],
+      after(2_100),
+    ),
+    committee(),
+    2,
+    hrv_policy,
+    hrv_name,
+    state_policy,
+    state_name,
+  ) == False
+}
+
+test tr_body_refuses_before_the_timelock() {
+  tr_body(
+    tr_tx(
+      [tr_spent_utxo(), tr_proposal_input(approved(), True)],
+      [payment(1_000), change()],
+      [member_a, member_b],
+      between(0, 2_099),
+    ),
+  ) == False
+}
+
+test tr_body_refuses_an_unbounded_lower_validity_bound() {
+  tr_body(
+    tr_tx(
+      [tr_spent_utxo(), tr_proposal_input(approved(), True)],
+      [payment(1_000), change()],
+      [member_a, member_b],
+      before(999_999),
+    ),
+  ) == False
+}
+
+test tr_body_refuses_paying_someone_other_than_the_recipient() {
+  tr_body(
+    tr_tx(
+      [tr_spent_utxo(), tr_proposal_input(approved(), True)],
+      [payment_to(outsider, 1_000), change()],
+      [member_a, member_b],
+      after(2_100),
+    ),
   ) == False
 }

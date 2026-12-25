@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "chain_id": "harvest-preview-example",
+  "slot_ms": 5000,
+  "epoch_len": 60,
+  "min_fee": 1,
+  "validators": [
+    {"name": "nh-1", "pubkey": "1111111111111111111111111111111111111111111111111111111111111111"},
+    {"name": "nh-2", "pubkey": "2222222222222222222222222222222222222222222222222222222222222222"},
+    {"name": "nh-3", "pubkey": "3333333333333333333333333333333333333333333333333333333333333333"}
+  ],
+  "allocations": {},
+  "bridge": {
+    "l1_network": "preview",
+    "hrv_policy_id": "00000000000000000000000000000000000000000000000000000000",
+    "hrv_asset_name": "",
+    "lock_address": "addr_test1-placeholder-not-a-real-address",
+    "confirmation_depth": 200
+  }
+}

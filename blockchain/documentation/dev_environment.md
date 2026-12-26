@@ -10,6 +10,7 @@ network build-out described in `NETWORK-PLAN.md`.
 | Aiken | v1.1.23 | `C:\Users\gydan\.aiken\bin\aiken.exe` (on user PATH) | `aiken check` / `aiken build` in `blockchain/harvest-onchain` |
 | Python | 3.13.12 | `C:\HARVEST\.venv` | The node implementation language (plan D1). Bare `python` on PATH is the dead Store stub — use the venv |
 | Node / npm | 20.19.4 / 10.8.2 | `C:\Program Files\nodejs` | Docusaurus site only |
+| cryptography | 51.0.1 | `C:\HARVEST\.venv` (installed with `uv pip install`) | Ed25519, ChaCha20-Poly1305, scrypt for harvest-node (M2) |
 | cardano-node | 11.2.4 (mingw32-x86_64) | `C:\Users\gydan\.local\cardano\cardano-node-11.2.4\bin\cardano-node.exe` | Stable release, Windows build from `IntersectMBO/cardano-node`, SHA-256 verified against the release's `sha256sums.txt` |
 | cardano-cli | 11.9.0.0 (mingw32-x86_64) | `C:\Users\gydan\.local\cardano\cardano-cli-11.9.0.0\cardano-cli-win64\cardano-cli.exe` | Stable release, Windows build from `IntersectMBO/cardano-cli`, SHA-256 verified |
 | cardano-testnet | bundled with node 11.2.4 | `C:\Users\gydan\.local\cardano\cardano-node-11.2.4\bin\cardano-testnet.exe` | For a local devnet cluster |

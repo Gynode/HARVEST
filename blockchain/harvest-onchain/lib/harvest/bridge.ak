@@ -7,9 +7,11 @@
 //// verify is a signature. This is a **custodial** bridge: the user holds the
 //// signing key, and settled 2026-09-19 that a single signature releases.
 ////
-//// It is built as M-of-N anyway, with the attester set and threshold as
-//// parameters, because raising the threshold to a committee then costs a new
-//// datum rather than a new script.
+//// It is built as M-of-N anyway. Since 2026-12-25 (M0 of `NETWORK-PLAN.md`)
+//// the attester set and threshold live in a `BridgeConfigDatum` held at the
+//// bridge-config script and read here as a reference input; they began as
+//// script parameters, and moving to a committee (or rotating keys) is now a
+//// config transaction signed by the current threshold, not a new lock script.
 
 use aiken/collection/dict.{Dict, is_empty, singleton}
 use aiken/collection/list

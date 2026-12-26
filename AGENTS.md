@@ -481,10 +481,12 @@ Aiken can be written** — that was the gate. The starting points are:
    unblocked. `cardano-node` 11.2.4 and `cardano-cli` 11.9.0.0 were installed 2026-12-25 (see
    `blockchain/documentation/dev_environment.md`); `pnpm` is still missing and is needed only for the DAO
    interface. The network build-out plan is `NETWORK-PLAN.md` (decisions D1–D7 approved
-   2026-12-25; **M0 and M1 done**): M1 added `blockchain/network_spec.md` (protocol contract,
-   draft for user review) and `blockchain/harvest-node/` — a Python 3.13 skeleton (encoding,
-   genesis, schedule, config, CLI; **50 tests green**, run from that directory) with **no node
-   daemon yet**; M2–M5 remain.
+   2026-12-25; **M0, M1 and M2 done**): `blockchain/network_spec.md` is the protocol contract;
+   `blockchain/harvest-node/` is the Python 3.13 node core — ledger, SQLite storage/replay,
+   encrypted Ed25519 keys, slot-timed block production, HTTP API and CLI, **157 tests green**
+   (run from that directory; `cryptography` installed in the venv). **No P2P / multi-node
+   finality (M3) and no L1 follower (M4) yet**; a single node finalises alone only as sole
+   validator. M3–M5 remain.
 2. **Port the behaviour from the Python specification** rather than
    translating the Python. Per §3.2, port vote parameters from `voting_mechanism.py` and the lifecycle from
    `proposal_manager.py`, and do not reproduce `get_voting_power()`'s delegation bug.

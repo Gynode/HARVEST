@@ -192,16 +192,46 @@ contract the node, the harness and the docs are written against.
   producer), `min_fee`, and the `BridgeIn` submitter signature are choices made in the draft —
   the user should confirm or change them at review.
 
-### M2 — Node core: single node
+### M2 — Node core: single node — **done 2026-12-25; bug-fix pass 2026-12-26**
 
-- Ledger: accounts, nonces, transfers, fees, supply invariant, deterministic state transition.
-- Storage: SQLite — blocks, transactions, receipts, state; append-only; replay from genesis
-  reproduces the same state root; restart is idempotent.
-- Keys: Ed25519 node signing key and keystore (encrypted at rest, never in the repo); keygen CLI.
-- Node CLI: `keygen`, `init-genesis`, `start`, `status`, `tx transfer`, `balance`, `account`,
-  `block`, `verify-chain`. RPC/HTTP API for the tools and tests.
-- **Exit:** one node produces a chain to spec, survives restart, replay matches; property tests
-  for supply conservation and invalid-signature rejection.
+- ~~Ledger: accounts, nonces, transfers, fees, supply invariant, deterministic state
+  transition.~~ `harvest_node/ledger.py`: all four tx types, receipts, pending validator
+  change, equivocation evidence, supply invariant, canonical state root (spec §4.3).
+- ~~Storage: SQLite append-only block log, receipts; replay reproduces the same state root;
+  restart is idempotent.~~ `storage.py`; `verify_chain` re-checks every block, root and
+  receipt, and detects block or receipts-table tampering.
+- ~~Keys: Ed25519, encrypted keystore (scrypt + ChaCha20-Poly1305), keygen CLI.~~ `keys.py`;
+  refuses to overwrite a key file; wrong passphrase fails cleanly.
+- ~~Node CLI: `keygen`, `init-genesis`, `start`, `status`, `tx transfer`, `balance`,
+  `account`, `block`, `verify-chain`~~ plus `tx burn`, `receipts`; HTTP API in `rpc.py`.
+- ~~Exit: one node produces a chain to spec, survives restart, replay matches; property tests
+  for supply conservation and invalid-signature rejection.~~ **157 tests green** (50 M1 + 107
+  M2), including a live `start` subprocess driven through the CLI on a 200 ms slot devnet.
+- **Bug-fix pass 2026-12-26 (M0–M2 review; 10 new regression tests):**
+  - Node froze permanently at the epoch boundary where a pending `SetValidators` change
+    activated: `build_candidate` computed the state root over the un-activated state (pending
+    still set) while `validate_block` activates it, so the node rejected its own blocks.
+  - Child blocks with `slot <= parent.slot` were accepted; now enforced in `validate_block`
+    (with `parent_slot`) and wired through Node and store replay/verify.
+  - Equivocation evidence was accepted from any key over any objects (foreign chain id,
+    non-leader signer could be written into state as an equivocator); now the two headers must
+    be well-formed headers of this chain and signed by the slot's leader.
+  - Unknown header fields are rejected; a `BridgeIn` follower record must carry the requested
+    `(l1_tx_id, l1_output_index)`.
+  - Keystore: corrupt/hostile scrypt parameters raised raw `ValueError`/`MemoryError` (n =
+    2^30 asked for ~1 TB); now bounded and reported as `KeystoreError`; `account_id` verified;
+    refuse-to-overwrite is an atomic exclusive create.
+  - `verify_chain` now also compares the stored `slot`/`epoch`/`parent_hash`/`producer`/
+    `finalised` columns (previously only hash/state_root/JSON); store reads via HTTP go
+    through the node lock; `start` joins the tick thread before closing the store and closes
+    the store if the bind fails; a schema-version mismatch closes the SQLite connection.
+  - Aiken M0: corrected the stale header comment in `lib/harvest/bridge.ak` that still called
+    the attester set script parameters.
+- **Spec pinned while implementing:** receipt entries in state are block-independent (the full
+  receipt's `block_hash` would otherwise cycle through `state_root`); signature entry format
+  and canonical state are now written in `network_spec.md` §4.2–4.3.
+- **Known limit:** a single node finalises only when it is the sole validator (quorum 1);
+  multi-validator finality is M3. BridgeIn needs a `BridgeView`; the real follower is M4.
 
 ### M3 — Consensus and P2P: three nodes
 

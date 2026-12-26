@@ -82,7 +82,7 @@ Header fields:
 | `version` | 1 |
 | `chain_id` | from genesis |
 | `height` | 1 for the first block; otherwise parent height + 1 |
-| `slot` | the slot it is proposed in |
+| `slot` | the slot it is proposed in; **strictly greater** than the parent's slot |
 | `epoch` | must equal `slot // epoch_len` |
 | `parent_hash` | hash of the parent header; the genesis hash for height 1 |
 | `producer` | validator id; must be the leader of `slot` |
@@ -91,6 +91,9 @@ Header fields:
 | `l1_ref` | `null` or `{block_hash, block_no, slot}` — the L1 tip the producer read; **required** when the block contains a `BridgeIn` |
 | `evidence` | list of equivocation evidence items (may be empty) |
 
+- The header carries exactly the fields in the table — an unknown field is rejected —
+  and every field is type- and range-checked before state is consulted. A child block's
+  `slot` must be strictly greater than its parent's (a block cannot go back in time).
 - `block_hash = sha256("harvest-block-v1\n" || canonical(header))`.
 - `producer_signature` = Ed25519 over `block_hash`.
 - **Endorsement** = `{validator, signature}` where the signature is Ed25519 over
@@ -117,7 +120,10 @@ Header fields:
   validators have seen the same candidate it finalises.
 - **Equivocation**: a producer signing two distinct headers for the same `(height, slot)` is an
   equivocator. The two signed headers are **evidence**; once a node holds evidence it records
-  it in state and refuses the equivocator's blocks and endorsements. PoA has no stake to
+  it in state and refuses the equivocator's blocks and endorsements. Evidence is only valid
+  when both headers are well-formed headers of this chain (same `chain_id`, version and
+  epoch arithmetic — pinned 2026-12-26) **and** the signer is the leader of that slot, so an
+  arbitrary key cannot get itself recorded as an equivocator. PoA has no stake to
   slash; removal from `V` is a `SetValidators` transaction, which itself needs `q_e`.
 - **Honest limit, in the docs not the appendix**: three validators tolerate **one** faulty
   (offline or Byzantine) handler. **Two colluding handlers are a majority** and control the
@@ -127,8 +133,10 @@ Header fields:
 
 Each account has a balance and a `next_nonce`, starting at 0. A transaction is
 `{type, body, id, signatures}`; `id = sha256("harvest-tx-v1\n" || canonical(body))`.
-Signature messages are `"harvest-tx-v1\n" || id` (the id is the hash already computed).
-Transactions apply in block order; the first failure invalidates the whole block.
+`signatures` is a list of `{pubkey, signature}` — Ed25519 public key (64 hex) and
+signature (128 hex). Signature messages are `"harvest-tx-v1\n" || id bytes` (the id
+is the hash already computed). Transactions apply in block order; the first failure
+invalidates the whole block.
 
 | Type | Body | Authorisation | Rules |
 |---|---|---|---|
@@ -137,6 +145,9 @@ Transactions apply in block order; the first failure invalidates the whole block
 | `BridgeIn` | `l1_tx_id, l1_output_index, l1_block_hash, l1_block_no, l1_slot, lock_owner, sidechain_recipient, amount` | submitter is any validator (see below) | `(l1_tx_id, l1_output_index)` **not previously credited ever**; the L1 output is final at depth `d` in the producer's follower view; it pays the genesis lock address, holds exactly `amount` of `(hrv_policy_id, hrv_asset_name)`; its inline datum is a `LockDatum` whose `owner == lock_owner` and `sidechain_recipient == sidechain_recipient`; credits `amount` to account `sidechain_recipient` (the 28-byte account id) |
 | `SetValidators` | `new_set, effective_epoch` | signatures of `q_e` validators of the block's epoch `e` | `effective_epoch == e + 1`; no pending change for that epoch already; `new_set` non-empty, no duplicate pubkeys; recorded as pending and activated at the boundary |
 
+- The follower answer for a `BridgeIn` must be a record for the **requested**
+  `(l1_tx_id, l1_output_index)` — its identity fields are compared, not assumed — and it
+  must agree with the transaction on every field listed above (pinned 2026-12-26).
 - `BridgeIn` is authorised by the lock on L1, not by an account signature. Its envelope carries
   a validator `submitter` signature so gossip is attributable; **every endorser re-checks it
   against its own follower view** (§6). A handler whose follower is down or behind must not
@@ -159,11 +170,36 @@ and refuses any state with `total_supply > l1_locked_hrv`.
 
 ### 4.2 Burn receipts
 
-`receipt_id = sha256("harvest-receipt-v1\n" || canonical(receipt without receipt_id))`;
-fields: `receipt_id, tx_id, account, amount, block_hash, height, slot, tx_index`. A receipt
-exists only once its block is **final**. The release tool (M4) consumes finalised receipts.
-The exact receipt → Cardano-release-transaction binding is specified in M4; nothing in this
-document authorises a release on its own.
+A full receipt is `{receipt_id, tx_id, account, amount, block_hash, height, slot, tx_index}`
+with `receipt_id = sha256("harvest-receipt-v1\n" || canonical(receipt without receipt_id))`.
+A receipt exists only once its block is **final**. The release tool (M4) consumes finalised
+receipts. The exact receipt → Cardano-release-transaction binding is specified in M4;
+nothing in this document authorises a release on its own.
+
+**Pinned 2026-12-25 (M2): the state commits to the receipt *entry*, not the full receipt.**
+The full receipt contains `block_hash`, which hashes the header, which contains
+`state_root`, which hashes the state — putting the full receipt in the state would be a
+cycle. The state therefore holds entries `{tx_id, account, amount, height, slot, tx_index}`
+(block-independent); the block hash and `receipt_id` are derived from the finished header
+and written beside the block, in the receipts table and the API.
+
+### 4.3 Canonical state (pinned 2026-12-25, M2)
+
+`state_root = sha256("harvest-state-v1\n" || canonical(state))` where `state` is:
+
+```
+{
+  "accounts": { "<id>": {"balance": int, "nonce": int}, ... },   // only entries with balance != 0 or nonce != 0
+  "credited": [ ["<l1_tx_id>", <l1_output_index>], ... ],          // sorted
+  "equivocators": [ "<pubkey>", ... ],                             // sorted, unique
+  "pending": null | {"effective_epoch": int, "validators": [ {"name", "pubkey"}, ... ]},
+  "receipts": [ {"tx_id", "account", "amount", "height", "slot", "tx_index"}, ... ],  // sorted by (height, tx_index, tx_id)
+  "total_supply": int
+}
+```
+
+Genesis state: accounts = genesis `allocations` (entries above zero), `total_supply` = their
+sum, everything else empty. After every block `total_supply` must equal the sum of balances.
 
 ## 5. Genesis and configuration
 
@@ -202,10 +238,7 @@ document authorises a release on its own.
   it is final. The mainnet figure is a governance/ops choice (Cardano's security parameter k is
   2160); the Preview/Pre-Production rehearsal records the value it uses. The example value 200
   is a placeholder.
-- **State** (hashed for `state_root`): `{accounts: {id: {balance, nonce}}, credited: sorted
-  list of credited (l1_tx_id, l1_output_index), receipts: sorted by receipt_id, pending: null |
-  {effective_epoch, validators}, equivocators: sorted pubkeys}`. Exact canonical encoding is
-  pinned by the M2 implementation and test vectors in this file when written.
+- **State** (hashed for `state_root`): the canonical state is pinned in §4.3.
 
 **Node configuration** is TOML (`tomllib` is stdlib):
 

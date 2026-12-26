@@ -1,9 +1,9 @@
 [project]
 name = "harvest-node"
 version = "0.1.0"
-description = "HARVEST sidechain node (M1 skeleton: genesis, schedule, config)"
+description = "HARVEST sidechain node (M2: single-node core — ledger, storage, keys, RPC)"
 requires-python = ">=3.13"
-dependencies = []
+dependencies = ["cryptography>=44"]
 
 [tool.setuptools]
 packages = ["harvest_node"]

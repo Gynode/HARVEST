@@ -26,6 +26,7 @@ class NodeConfig:
     bridge_enabled: bool
     l1_source: str
     l1_target: str
+    p2p_listen: str | None = None  # M3: P2P address; None = single-node mode (no P2P server)
 
 
 def parse_hostport(value: Any, *, where: str) -> tuple[str, int]:
@@ -65,6 +66,9 @@ def parse_node_config(data: Any) -> NodeConfig:
         raise ConfigError("[node].data_dir: must be a non-empty string")
     listen = node.get("listen")
     parse_hostport(listen, where="[node].listen")
+    p2p_listen = node.get("p2p_listen")
+    if p2p_listen is not None:
+        parse_hostport(p2p_listen, where="[node].p2p_listen")
     key_file = node.get("key_file")
     if not isinstance(key_file, str) or not key_file:
         raise ConfigError("[node].key_file: must be a non-empty string")
@@ -99,6 +103,7 @@ def parse_node_config(data: Any) -> NodeConfig:
         bridge_enabled=bridge_enabled,
         l1_source=l1_source,
         l1_target=l1_target,
+        p2p_listen=p2p_listen,
     )
 
 

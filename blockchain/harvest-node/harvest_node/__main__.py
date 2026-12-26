@@ -36,6 +36,7 @@ from .genesis import GenesisError, genesis_hash, load_genesis, parse_genesis
 from .keys import KeystoreError, generate_keypair, load_keystore, save_keystore
 from .ledger import LedgerError
 from .node import Node, NodeError
+from .p2p import PeerManager
 from .rpc import HarvestRPC
 from .schedule import Schedule, ScheduleError, slot_at
 from .storage import Store, StoreError
@@ -156,10 +157,21 @@ def _cmd_start(args: argparse.Namespace) -> int:
     config_path = Path(args.config).resolve()
     config = load_node_config(config_path)
     node = Node.open(config, config_path.parent, _passphrase(args))
+    p2p: PeerManager | None = None
+    if config.p2p_listen:
+        p2p = PeerManager(node, config.p2p_listen, config.peers)
+        try:
+            p2p.start()
+        except Exception:
+            node.store.close()
+            raise
+        node.attach_transport(p2p)
     host, port = parse_hostport(config.listen, where="[node].listen")
     try:
         server = HarvestRPC((host, port), node)
     except Exception:
+        if p2p is not None:
+            p2p.stop()
         node.store.close()
         raise
 
@@ -175,7 +187,11 @@ def _cmd_start(args: argparse.Namespace) -> int:
 
     thread = threading.Thread(target=loop, daemon=True)
     thread.start()
-    print(f"harvest-node {config.name} listening on http://{host}:{port} (head height {node.head_height})", flush=True)
+    p2p_text = f", p2p {p2p.advertise}" if p2p is not None else ", p2p off"
+    print(
+        f"harvest-node {config.name} listening on http://{host}:{port}{p2p_text} (head height {node.head_height})",
+        flush=True,
+    )
     try:
         server.serve_forever(poll_interval=0.2)
     except KeyboardInterrupt:
@@ -183,6 +199,8 @@ def _cmd_start(args: argparse.Namespace) -> int:
     finally:
         stop.set()
         thread.join(timeout=5)  # let any in-flight tick finish before closing the store
+        if p2p is not None:
+            p2p.stop()
         server.server_close()
         node.store.close()
     return 0
@@ -293,6 +311,19 @@ def _cmd_tx_burn(args: argparse.Namespace) -> int:
     fee, nonce = _tx_defaults(args, base, kp.account_id)
     tx = build_bridge_out(kp, args.amount, fee, nonce)
     return _submit_signed(args, tx)
+
+
+def _cmd_soak(args: argparse.Namespace) -> int:
+    from .soak import run_soak
+
+    summary = run_soak(
+        seconds=args.seconds,
+        slot_ms=args.slot_ms,
+        validators=args.validators,
+        epoch_len=args.epoch_len,
+    )
+    _print_json(summary)
+    return 0 if summary["ok"] else 1
 
 
 def _cmd_verify_chain(args: argparse.Namespace) -> int:
@@ -414,6 +445,15 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("verify-chain", help="replay the store and verify every block")
     p.add_argument("--config", required=True)
     p.set_defaults(func=_cmd_verify_chain)
+
+    p = sub.add_parser(
+        "soak", help="run an in-process 3-node cluster under continuous transfer load"
+    )
+    p.add_argument("--seconds", type=float, default=10.0)
+    p.add_argument("--slot-ms", type=int, default=200)
+    p.add_argument("--validators", type=int, default=3)
+    p.add_argument("--epoch-len", type=int, default=30)
+    p.set_defaults(func=_cmd_soak)
 
     return parser
 

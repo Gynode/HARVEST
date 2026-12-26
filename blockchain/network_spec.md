@@ -1,6 +1,7 @@
 # HARVEST sidechain — network specification
 
-**Version 1.0 (draft for review) · 2026-12-25 · M1 of `NETWORK-PLAN.md`.**
+**Version 1.0 (draft for review) · 2026-12-25 · M1 of `NETWORK-PLAN.md`; M2 and M3 pins
+marked in place (2026-12-25, 2026-12-26).**
 
 This is the contract the node (`blockchain/harvest-node/`), the fault harness and the docs are
 written against. It settles the choices `NETWORK-PLAN.md` §3 listed as P0. Decisions D1–D7
@@ -246,9 +247,10 @@ sum, everything else empty. After every block `total_supply` must equal the sum 
 [node]
 name = "nh-1"
 data_dir = "data/nh-1"
-listen = "127.0.0.1:9001"
-key_file = "keys/nh-1.key"     # path only; the key never lives in the repo
-peers = ["127.0.0.1:9002", "127.0.0.1:9003"]
+listen = "127.0.0.1:9001"          # HTTP JSON API (local tooling)
+p2p_listen = "127.0.0.1:9101"      # optional (M3): P2P listen address; omit = single-node, no P2P
+key_file = "keys/nh-1.key"         # path only; the key never lives in the repo
+peers = ["127.0.0.1:9102", "127.0.0.1:9103"]   # P2P addresses of the other Node Handlers
 
 [chain]
 genesis = "genesis.json"
@@ -276,23 +278,35 @@ l1_target = "<path to node.socket or URL>"
 
 ## 7. Wire protocol (v1)
 
-JSON messages over TCP, one per line. Every session starts with `Hello`:
-`{chain_id, genesis_hash, version, pubkey, listen, signature over "harvest-hello-v1\n" ||
-canonical(hello without signature)}`. A peer with a different `chain_id` or `genesis_hash` is
-disconnected.
+JSON messages over TCP, one per line. Every object carries a string `type`. Every session starts
+with `Hello`:
+
+```
+{"type": "Hello", "chain_id": ..., "genesis_hash": ..., "version": 1,
+ "pubkey": "<64 hex>", "listen": "host:port", "signature": "<128 hex>"}
+```
+
+`signature` is Ed25519 over `"harvest-hello-v1\n" || canonical(Hello without "signature")` (the
+`type` field is included). A peer with a different `chain_id`, `genesis_hash` or `version`, an
+unknown field, or an invalid signature is disconnected — **pinned 2026-12-26 (M3)**. After the
+handshake each side sends `GetBlocks {from_height: its head height + 1}` (catch-up).
 
 | Message | Direction | Payload |
 |---|---|---|
-| `GetBlocks {from_height}` | any → peer | request blocks from `from_height` |
-| `Blocks {blocks}` | peer → any | blocks with endorsements (catch-up) |
-| `NewBlock {block}` | leader → peers | a proposed block |
-| `NewTx {tx}` | any → any | a transaction for the mempool |
-| `NewEndorsement {endorsement}` | endorser → peers | an endorsement for a block hash |
-| `Evidence {item}` | any → any | two signed conflicting headers |
+| `GetBlocks {from_height}` | any → peer | request finalised blocks from `from_height` (at most 500) |
+| `Blocks {blocks}` | peer → any | reply: finalised blocks with their certificates, in height order; the receiver re-validates each and appends it to its head |
+| `NewBlock {block}` | leader → peers | a candidate block (or a re-proposed / newly finalised one); a block beyond the receiver's head + 1 makes it send `GetBlocks` |
+| `NewTx {tx}` | any → any | a transaction for the mempool (re-validated; invalid ones are dropped) |
+| `NewEndorsement {block_hash, endorsement}` | endorser → peers | `endorsement = {validator, signature}` over `"harvest-endorse-v1\n" \|\| block_hash`; **pinned 2026-12-26 (M3)**: `block_hash` travels with the endorsement so it can be verified before the block arrives |
+| `Evidence {item}` | any → any | `{a: {header, signature}, b: {header, signature}}` — two signed conflicting headers |
 
-Full mesh among the three Node Handlers is enough for the beta. This protocol is **not**
-DoS-hardened; rate limits and peer scoring are M3 hardening, and the spec says so rather than
-implying otherwise.
+Endorsements are gossiped as they are made and re-gossiped with a re-proposed candidate. A
+message with a known content (same block hash, same `(block_hash, validator)` endorsement, same
+tx id, same evidence pair) is ignored, so gossip terminates. Full mesh among the three Node
+Handlers is enough for the beta. The implementation caps a line at 2,000,000 bytes, a
+connection at 500 messages/s (burst 500) and the manager at 32 peers; this is **basic
+protection only — the protocol is not DoS-hardened**, and the spec says so rather than implying
+otherwise.
 
 ## 8. Out of scope for v1
 

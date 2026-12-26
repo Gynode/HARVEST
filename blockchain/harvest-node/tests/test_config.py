@@ -22,7 +22,8 @@ class TestExampleConfig(unittest.TestCase):
         c = load_node_config(EXAMPLE_CONFIG)
         self.assertEqual(c.name, "nh-1")
         self.assertEqual(c.listen, "127.0.0.1:9001")
-        self.assertEqual(c.peers, ("127.0.0.1:9002", "127.0.0.1:9003"))
+        self.assertEqual(c.p2p_listen, "127.0.0.1:9101")
+        self.assertEqual(c.peers, ("127.0.0.1:9102", "127.0.0.1:9103"))
         self.assertTrue(c.bridge_enabled)
         self.assertEqual(c.l1_source, "node-to-client")
 
@@ -51,6 +52,7 @@ class TestRejections(unittest.TestCase):
         self.assert_rejected(lambda d: d["node"].update(listen="127.0.0.1:99999"), "listen")
         self.assert_rejected(lambda d: d["node"].update(listen="127.0.0.1:abc"), "listen")
         self.assert_rejected(lambda d: d["node"].update(peers=["nope"]), "peers[0]")
+        self.assert_rejected(lambda d: d["node"].update(p2p_listen="nohost"), "p2p_listen")
 
     def test_bridge_fields(self):
         self.assert_rejected(lambda d: d["bridge"].update(enabled="yes"), "enabled")

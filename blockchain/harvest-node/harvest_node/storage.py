@@ -41,6 +41,13 @@ CREATE TABLE IF NOT EXISTS receipts (
     tx_index INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS receipts_account ON receipts(account);
+CREATE TABLE IF NOT EXISTS endorsements (
+    parent_hash TEXT PRIMARY KEY,
+    block_hash TEXT NOT NULL,
+    slot INTEGER NOT NULL,
+    validator TEXT NOT NULL,
+    signature TEXT NOT NULL
+);
 """
 
 
@@ -121,6 +128,56 @@ class Store:
             "SELECT block_json FROM blocks WHERE height = ?", (height,)
         ).fetchone()
         return json.loads(row["block_json"]) if row else None
+
+    def get_blocks_from(self, from_height: int, limit: int = 500) -> list[dict[str, Any]]:
+        """Finalised blocks from `from_height` upward, in order (catch-up / GetBlocks reply)."""
+        rows = self.conn.execute(
+            "SELECT block_json FROM blocks WHERE height >= ? ORDER BY height ASC LIMIT ?",
+            (from_height, limit),
+        ).fetchall()
+        return [json.loads(r["block_json"]) for r in rows]
+
+    # -- endorsements (M3): the honest validator's at-most-one-endorsement-per-parent record --
+
+    def record_endorsement(
+        self, parent_hash: str, block_hash: str, slot: int, endorsement: dict[str, str]
+    ) -> bool:
+        """Persist this node's endorsement of `block_hash` (child of `parent_hash`).
+
+        Returns True when newly recorded. A second endorsement for the same parent
+        with a *different* block hash is refused: a validator never endorses two
+        blocks at the same height.
+        """
+        with self.conn:
+            row = self.conn.execute(
+                "SELECT block_hash FROM endorsements WHERE parent_hash = ?", (parent_hash,)
+            ).fetchone()
+            if row is not None:
+                if row["block_hash"] != block_hash:
+                    raise StoreError(
+                        "refusing to endorse a second block for the same parent (equivocation)"
+                    )
+                return False
+            self.conn.execute(
+                "INSERT INTO endorsements(parent_hash, block_hash, slot, validator, signature)"
+                " VALUES(?, ?, ?, ?, ?)",
+                (
+                    parent_hash,
+                    block_hash,
+                    slot,
+                    endorsement["validator"],
+                    endorsement["signature"],
+                ),
+            )
+        return True
+
+    def get_endorsement(self, parent_hash: str) -> dict[str, Any] | None:
+        row = self.conn.execute(
+            "SELECT parent_hash, block_hash, slot, validator, signature FROM endorsements"
+            " WHERE parent_hash = ?",
+            (parent_hash,),
+        ).fetchone()
+        return dict(row) if row is not None else None
 
     def iter_blocks(self) -> list[dict[str, Any]]:
         rows = self.conn.execute("SELECT block_json FROM blocks ORDER BY height ASC").fetchall()

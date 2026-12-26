@@ -56,7 +56,7 @@ or any connection to Cardano. There is no chain state, no mempool, no storage la
 
 | File | What it really does |
 |------|---------------------|
-| `core_components/poa_consensus.py` | Round-robin leader selection: `select_leader(height)` returns `node_handlers[height % len]`. That part is coherent. The rest is not: `create_block()` sets `height = len(transactions)` — block height derived from the transaction count, which is wrong — and signs the block with the literal string `"signed_by_leader"`. `validate_block()` returns `True` unconditionally with a `# Placeholder for actual validation logic` comment. |
+| ~~`core_components/poa_consensus.py`~~ | **Removed 2026-12-26 (M3 of `NETWORK-PLAN.md`), superseded, not patched.** It was a round-robin demo: leader by block height, `height = len(transactions)`, signed with the literal `"signed_by_leader"`, `validate_block()` always `True`. The real PoA consensus is `blockchain/harvest-node/harvest_node/node.py` (slot-timed leader, endorsements, finality certificate, equivocation evidence, fork choice — `network_spec.md` §3). The old file is in git history (`a986cb6^`). |
 | `smart_contracts/hrv_token.py` | In-memory `dict` of balances. `transfer`/`mint`/`burn` mutate the dict and `print`. No signing, no authorisation beyond an `owner` string comparison, no persistence. |
 | `smart_contracts/nft_contract.py` | Same shape for NFTs: an in-memory `nfts` dict, a monotonic `token_counter`, `metadata_uri` stored as given, `royalty_percentage` hardcoded to `0` as a placeholder. Its `__main__` mints the 3,124 collection NFTs into a dict. |
 | `tools/harvest_cli.py` | An `argparse` skeleton whose handlers `print` things like `"Balance for {addr}: 1000 HRV (placeholder)"`. The imports of the core components are **commented out**. It does not call anything. |
@@ -138,6 +138,31 @@ Created 2026-09-19 with `aiken new`, once `onchain_design.md` had settled what t
 `aiken check` runs **167 tests, all passing** (2026-12-25). `aiken build` emits `plutus.json` containing
 `lock.lock.spend`, `bridge_config.bridge_config.spend`, `governance.governance.spend`,
 `treasury.treasury.spend` and `config.config.spend`.
+
+### 2.5.1 `blockchain/harvest-node/` — the sidechain node (M2–M3, 2026-12-25/26)
+
+The Python 3.13 node core built by `NETWORK-PLAN.md` (decisions D1–D7). A single node holds the account
+ledger, stores finalised blocks in SQLite and replays them; three or more nodes form a cluster with the PoA
+consensus of `network_spec.md` §3 (slot leader, endorsements, 2-of-3 finality quorum, epoch-pinned validator
+set, equivocation evidence, stalled-height re-proposal, conflict halt) over a TCP JSON-line P2P layer with
+signed `Hello` handshakes (§7). **188 tests green** (`python -m unittest discover -s tests -t .` in that
+directory; `cryptography` in the venv).
+
+| Module | What it does |
+|--------|--------------|
+| `encoding.py`, `genesis.py`, `schedule.py`, `config.py` | canonical JSON/hashes; genesis schema and hash; slot/epoch/leader arithmetic; node TOML (optional `p2p_listen` turns P2P on; `listen` stays the HTTP API) |
+| `keys.py`, `tx.py` | Ed25519 keys and the encrypted keystore (bounded scrypt parameters); tx envelopes and builders |
+| `blocks.py`, `ledger.py` | headers, signatures, endorsements, evidence, receipts; the account/nonce ledger, the four tx types, supply invariant, canonical state root, block validation |
+| `storage.py` | SQLite block log, receipts table, endorsements table (one endorsement per finalised parent, persisted before sending), replay, `verify_chain` |
+| `node.py` | `Node`: mempool, slot-timed production, endorsement rule, candidate pool, finality, evidence, conflict halt, catch-up via `GetBlocks`, message dispatch |
+| `p2p.py` | `PeerManager` / `PeerConnection`: signed Hello, JSON-line gossip, catch-up, 2 MB line cap, 500 msg/s rate limit, 32-peer cap |
+| `harness.py` | `InProcessNetwork` and `make_cluster`: in-process transport with partitions, offline nodes, blocked links and injected messages (the fault-injection harness) |
+| `soak.py`, `rpc.py`, `__main__.py` | soak runner (`harvest-node soak`), HTTP JSON API, CLI (now including `soak`; `start` runs P2P when `p2p_listen` is set) |
+
+**Honest limits at M3:** no L1 Chain Follower or bridge release path (M4); the P2P layer is not
+DoS-hardened and has no TLS/encryption or peer scoring; the confirmed soak is a short in-process run (15 s:
+75/75 blocks, 75/75 transfers, zero safety violations) — the **24 h exit-gate soak has not been run**;
+the three-machine setup has not been tried.
 
 **Validator bodies are executed, not just type-checked (2026-12-25, M0 of `NETWORK-PLAN.md`).** Every
 validator shell now delegates to a function in its `lib/harvest/` module —
@@ -414,8 +439,7 @@ python blockchain/harvest_dao_package/harvest_dao/contracts/proposal_manager.py
 python blockchain/harvest_dao_package/harvest_dao/contracts/voting_mechanism.py
 python blockchain/harvest_dao_package/harvest_dao/contracts/treasury_manager.py
 
-# Prototype demos
-python blockchain/blockchain_code/core_components/poa_consensus.py
+# Prototype demos (poa_consensus.py was removed 2026-12-26 — superseded by blockchain/harvest-node)
 python blockchain/blockchain_code/smart_contracts/hrv_token.py
 python blockchain/blockchain_code/smart_contracts/nft_contract.py
 python blockchain/blockchain_code/tools/harvest_cli.py --help
@@ -481,12 +505,14 @@ Aiken can be written** — that was the gate. The starting points are:
    unblocked. `cardano-node` 11.2.4 and `cardano-cli` 11.9.0.0 were installed 2026-12-25 (see
    `blockchain/documentation/dev_environment.md`); `pnpm` is still missing and is needed only for the DAO
    interface. The network build-out plan is `NETWORK-PLAN.md` (decisions D1–D7 approved
-   2026-12-25; **M0, M1 and M2 done**): `blockchain/network_spec.md` is the protocol contract;
-   `blockchain/harvest-node/` is the Python 3.13 node core — ledger, SQLite storage/replay,
-   encrypted Ed25519 keys, slot-timed block production, HTTP API and CLI, **157 tests green**
-   (run from that directory; `cryptography` installed in the venv). **No P2P / multi-node
-   finality (M3) and no L1 follower (M4) yet**; a single node finalises alone only as sole
-   validator. M3–M5 remain.
+   2026-12-25; **M0, M1 and M2 done; M3 implemented** with its 24 h soak exit gate still to
+   run): `blockchain/network_spec.md` is the protocol contract; `blockchain/harvest-node/`
+   is the Python 3.13 node — ledger, SQLite storage/replay, encrypted Ed25519 keys,
+   slot-timed block production, PoA consensus (endorsements, finality certificate,
+   equivocation evidence), TCP P2P with signed Hello, in-process fault harness, soak runner,
+   HTTP API and CLI, **188 tests green** (run from that directory; `cryptography` installed
+   in the venv). **No L1 follower or bridge release (M4) yet**; `poa_consensus.py` was
+   removed (superseded, §2.1). M3 soak, M4 and M5 remain.
 2. **Port the behaviour from the Python specification** rather than
    translating the Python. Per §3.2, port vote parameters from `voting_mechanism.py` and the lifecycle from
    `proposal_manager.py`, and do not reproduce `get_voting_power()`'s delegation bug.

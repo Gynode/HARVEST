@@ -33,19 +33,20 @@ central claim holds: HRV genuinely is a Cardano native token.
 
 ## State of the code — read this before trusting any document
 
-**Everything in `blockchain/` is a deliberate stub, and the plan is to fill it with actual code.** Because the
+**Most of `blockchain/` is a deliberate stub, and the plan is to fill it with actual code.** Because the
 platform is Cardano/Plutus, that is not a matter of filling in function bodies: the stubs are Python, and
 nothing in Python runs on Cardano. Treat the Python DAO contracts as the behavioural specification to
-reimplement in **Aiken**.
+reimplement in **Aiken**. The exceptions that are real code: `blockchain/harvest-onchain/` (Aiken, on-chain)
+and `blockchain/harvest-node/` (the Python sidechain node, M2–M3 of `NETWORK-PLAN.md`, 188 tests).
 
 The design documents in `blockchain/development_plan/` and `blockchain/documentation/` are **aspirational**,
 written in the present tense as though the system exists. `blockchain/development_plan/todo.md` ticks off
 Phases 1–6 as complete. **None of that reflects working software.** What actually exists:
 
 - `blockchain/blockchain_code/` — illustrative Python prototypes. No networking, no persistence, no real
-  cryptography. `poa_consensus.py` signs blocks with the literal string `"signed_by_leader"` and returns
-  `True` from `validate_block()` unconditionally; `harvest_cli.py` prints `"(placeholder)"` for every
-  command. Treat these as sketches of intent, not as a codebase to extend.
+  cryptography. `harvest_cli.py` prints `"(placeholder)"` for every command. `poa_consensus.py` (the
+  `"signed_by_leader"` stub) was **removed 2026-12-26**, superseded by the `harvest-node` consensus; it is in
+  git history. Treat the rest as sketches of intent, not as a codebase to extend.
 - `blockchain/harvest_dao_package/harvest_dao/contracts/` — the most substantive Python in the repo
   (`governance_token.py`, `proposal_manager.py`, `voting_mechanism.py`, `treasury_manager.py`). Well-typed,
   dataclass-based simulation logic that runs against a mock `blockchain_state`. Not Cardano, not Plutus, not
@@ -53,20 +54,26 @@ Phases 1–6 as complete. **None of that reflects working software.** What actua
 - `harvest-dao-interface/` — React 19 + Vite 6 + Tailwind 4 + shadcn/ui. Renders **hardcoded** data; there
   is not a single `fetch`/`axios`/API call in `src/`. A UI mockup.
 - `blockchain/harvest-onchain/` — **the exception: real Aiken code that can execute on Cardano.** Four
-  validator scripts (bridge lock, governance, treasury, parameter/config) built on rule modules with **115
-  passing tests** (`aiken check`). See `AGENTS.md` §2.5. Its creation paths (the state-NFT and config-NFT
-  mint policies) are still unwritten.
-- **Missing entirely:** the Cardano bridge's attestation/Chain Follower side, a node daemon, the P2P layer,
-  genesis, key/wallet management, and end-to-end validator tests (the validator bodies are type-checked but
-  never executed; the `harvest_dao/tests/` and `harvest_dao/tools/` Python directories are empty).
+  validator scripts (bridge lock, bridge config, governance, treasury, parameter/config) built on rule
+  modules with **167 passing tests** (`aiken check`). See `AGENTS.md` §2.5. Its creation paths (the
+  state-NFT and config-NFT mint policies) are still unwritten.
+- `blockchain/harvest-node/` — **real sidechain node code (Python 3.13, 188 tests):** account ledger,
+  SQLite block log/replay, encrypted Ed25519 keys, slot-timed block production, PoA consensus (endorsement,
+  finality certificate, epoch-pinned validator set, equivocation evidence, conflict halt), TCP P2P with
+  signed Hello and catch-up, in-process fault harness, soak runner, HTTP API + CLI. **Not yet:** the Cardano
+  bridge's Chain Follower / attestation / release side (M4), a finished 24 h soak or a three-machine
+  deployment.
+- **Missing entirely:** the Cardano bridge's Chain Follower and release path, the DAO state-NFT/config-NFT
+  mint policies, and end-to-end validator tests on a devnet (`harvest_dao/tests/` and `harvest_dao/tools/`
+  Python directories are empty).
 
 ## Layout
 
 | Path | What it is |
 |------|-----------|
 | `blockchain/harvest-onchain/` | **The Aiken project — the only on-chain code that will ever run on Cardano.** Created 2026-09-19. `lib/harvest/` holds `types.ak`, `voting.ak`, `bridge.ak`, `governance.ak`, `treasury.ak` and `config.ak` (**167 tests**, validator bodies executed by tests since 2026-12-25); `validators/` holds `lock.ak`, `bridge_config.ak`, `governance.ak`, `treasury.ak` and `config.ak`. The two NFT mint policies (proposal creation, config creation) are not written. `build/` is gitignored. The bridge attester set/threshold now live in a rotatable `BridgeConfigDatum` read by `lock.ak` via a reference input. |
-| `NETWORK-PLAN.md` | **Plan to make the sidechain runnable** (2026-12-25): five bad points from the stress-test report, decisions D1–D7 approved (Python node, account model, 2-of-3 attesters on testnet, Preview then Pre-Production, own cardano-node follower, no refund, DAO mint policies out of scope), milestones M0–M5. **M0, M1 and M2 are done** (M1 spec awaiting user review). `blockchain/network_spec.md` is the protocol contract; `blockchain/harvest-node/` is the Python node core with **157 passing tests**: single-node ledger, SQLite storage/replay, encrypted Ed25519 keys, slot-timed block production, HTTP API + CLI. **No P2P / multi-node finality yet (M3) and no L1 follower (M4)**; a node finalises alone only as sole validator. `blockchain/documentation/dev_environment.md` records the installed toolchain (cardano-node 11.2.4, cardano-cli 11.9.0.0). |
-| `blockchain/blockchain_code/` | Python prototypes: `core_components/`, `smart_contracts/`, `tools/` |
+| `NETWORK-PLAN.md` | **Plan to make the sidechain runnable** (2026-12-25): five bad points from the stress-test report, decisions D1–D7 approved (Python node, account model, 2-of-3 attesters on testnet, Preview then Pre-Production, own cardano-node follower, no refund, DAO mint policies out of scope), milestones M0–M5. **M0, M1 and M2 are done; M3 (consensus + P2P + fault harness) is implemented with its 24 h soak exit gate not yet run.** `blockchain/network_spec.md` is the protocol contract; `blockchain/harvest-node/` is the Python node with **188 passing tests**: ledger, SQLite storage/replay, encrypted Ed25519 keys, slot-timed block production, PoA consensus with 2-of-3 finality, signed-Hello TCP P2P, fault-injection harness, soak runner, HTTP API + CLI. **No L1 follower or bridge release yet (M4).** `blockchain/documentation/dev_environment.md` records the installed toolchain (cardano-node 11.2.4, cardano-cli 11.9.0.0). |
+| `blockchain/blockchain_code/` | Python prototypes: `smart_contracts/`, `tools/` (`core_components/poa_consensus.py` removed 2026-12-26) |
 | `blockchain/harvest_dao_package/` | The DAO package — contracts, React interface, deployment steps, treasury docs |
 | `blockchain/development_plan/` | Architecture, roadmap, Cardano sidechain research, `todo.md` |
 | `blockchain/documentation/` | Technical documentation, Node Handler guide, user guide |
@@ -82,9 +89,11 @@ Phases 1–6 as complete. **None of that reflects working software.** What actua
 python blockchain/harvest_dao_package/harvest_dao/contracts/governance_token.py
 python blockchain/harvest_dao_package/harvest_dao/contracts/treasury_manager.py
 
-# Run a prototype demo
-python blockchain/blockchain_code/core_components/poa_consensus.py
+# Run a prototype demo (poa_consensus.py was removed 2026-12-26 — see harvest-node)
 python blockchain/blockchain_code/tools/harvest_cli.py --help
+
+# Sidechain node tests + short in-process soak (venv)
+cd blockchain/harvest-node && C:\HARVEST\.venv\Scripts\python.exe -m unittest discover -s tests -t .
 
 # DAO web interface (pnpm is the package manager — see packageManager field)
 cd blockchain/harvest_dao_package/harvest-dao-interface && pnpm install && pnpm dev

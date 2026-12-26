@@ -6,8 +6,11 @@
 name = "nh-1"
 data_dir = "data/nh-1"
 listen = "127.0.0.1:9001"
+# Optional (M3): when set, the P2P server listens here and `peers` are P2P addresses.
+# Without it the node runs single-node (M2) and serves only the HTTP API.
+p2p_listen = "127.0.0.1:9101"
 key_file = "keys/nh-1.key"
-peers = ["127.0.0.1:9002", "127.0.0.1:9003"]
+peers = ["127.0.0.1:9102", "127.0.0.1:9103"]
 
 [chain]
 genesis = "genesis.example.json"

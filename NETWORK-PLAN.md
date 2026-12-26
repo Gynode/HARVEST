@@ -1,6 +1,7 @@
 # HARVEST network — plan to make the sidechain runnable
 
-**Draft plan, 2026-12-25. Nothing in this plan is built.** It exists so the work of turning the
+**Living plan, written 2026-12-25. M0–M2 are done and pushed; M3 is implemented (2026-12-26) with
+its 24 h soak exit gate still outstanding; M4–M5 are not built.** It exists so the work of turning the
 HARVEST sidechain from a sketch into a network of three Node Handlers can be sequenced and
 checked off honestly. Status of the repository is in `AGENTS.md`; nothing here overrides a
 settled decision in `CLAUDE.md` / `AGENTS.md` — where it would, the open question is listed in §3.
@@ -233,20 +234,38 @@ contract the node, the harness and the docs are written against.
 - **Known limit:** a single node finalises only when it is the sole validator (quorum 1);
   multi-validator finality is M3. BridgeIn needs a `BridgeView`; the real follower is M4.
 
-### M3 — Consensus and P2P: three nodes
+### M3 — Consensus and P2P: three nodes — **implemented 2026-12-26; 24 h soak outstanding**
 
-- Implement the PoA engine of §3.1–3.2: slot timer, leader proposal, endorsement collection,
-  finality certificate, epoch-pinned validator set, fork choice, equivocation evidence.
-- Replace `poa_consensus.py` (leave a note in `AGENTS.md` that it is superseded; keep the file
-  only as history or delete it — not both).
-- P2P: mutually authenticated full mesh, gossip of transactions/blocks/endorsements, catch-up
-  sync for a joining or lagging node, chain-id check, basic rate limits.
-- **Fault-injection harness** (in-process and over sockets): leader offline; handler offline for
-  k slots and restart; equivocating leader (two headers signed in one slot); partition
-  (minority halts, majority continues, heal without divergence); stale/forged blocks; invalid
-  transactions; double-spend race; clock skew; lagging follower.
-- **Exit:** 3-node local cluster runs a 24 h soak with a continuous transfer load, zero safety
-  violations, recovers from every injected fault; fault suite green.
+- ~~Implement the PoA engine of §3.1–3.2: slot timer, leader proposal, endorsement collection,
+  finality certificate, epoch-pinned validator set, fork choice, equivocation evidence.~~
+  `harvest_node/node.py`: `tick` drives the slot leader; the honest endorsement rule runs on
+  every received candidate (one endorsement per finalised parent, persisted in the SQLite
+  `endorsements` table before it is gossiped); a block finalises on `q_e` distinct endorsements
+  from `V_e`; stalled heights re-propose the same candidate; equivocation evidence is detected
+  from two signed headers for one `(height, slot, producer)`, gossiped, carried into the next
+  block header and recorded in state; two conflicting *certified* blocks halt the node.
+- ~~Replace `poa_consensus.py`~~ — **deleted**; `AGENTS.md` §2.1 records it as superseded (the
+  old file is in git history at `a986cb6^`), not kept beside the new engine.
+- ~~P2P: mutually authenticated full mesh, gossip of transactions/blocks/endorsements,
+  catch-up sync, chain-id check, basic rate limits.~~ `p2p.py`: TCP JSON lines, signed `Hello`
+  (Ed25519 over the chain id, genesis hash, version, pubkey, listen address) with disconnect
+  on any mismatch or bad signature; gossip relay with content dedupe; `GetBlocks`/`Blocks`
+  catch-up on connect, on gaps and after partitions; 2 MB line cap, 500 msg/s token bucket,
+  32-peer cap. **Not DoS-hardened, no TLS, no peer scoring.**
+- ~~**Fault-injection harness** (in-process and over sockets)~~ `harness.py` (`InProcessNetwork`,
+  `make_cluster`: partitions, offline nodes, blocked links, injected messages) and
+  `tests/test_harness.py` / `test_consensus.py` / `test_p2p.py` cover: leader offline; handler
+  offline for k slots, restart from its store and catch-up; equivocating leader (two headers
+  in one slot) recorded in state and refused; partition (minority stalls, majority continues,
+  heal without divergence); stale/forged blocks; invalid transactions; double-spend race;
+  clock skew; dropped endorsements recovered by re-proposal; a conflicting certified block
+  halts; signed `Hello` handshake over real sockets. **"Lagging follower" is M4's L1 follower
+  and does not exist yet** — what is tested here is a lagging *node* catching up.
+- **Exit gate:** fault suite green (**188 tests pass**). The **24 h soak has not been run.**
+  A 15 s real-time in-process 3-node soak was run on 2026-12-26: 75/75 slots → 75 finalised
+  blocks, 75 submitted / 75 included transfers, 3,100 messages, 0 safety violations, all
+  nodes on the same state root, `verify_chain` clean (`harvest-node soak`). That is a short
+  smoke of the node logic, not the 24 h gate; the socket cluster is covered by tests only.
 
 ### M4 — Bridge: the sidechain half
 
